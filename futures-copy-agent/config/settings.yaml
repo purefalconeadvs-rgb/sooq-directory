@@ -1,0 +1,40 @@
+# Tuned for a ~100 USDT Futures budget. Conservative by design.
+capital_usdt: 100
+trading_mode: dry_run  # dry_run | live
+
+# Risk
+max_leverage: 5
+max_open_positions: 2
+max_margin_per_trade_pct: 12      # max margin per trade as % of capital
+risk_per_trade_pct: 2.0          # soft target risk label (informational)
+daily_loss_limit_pct: 8.0        # halt new entries after this daily drawdown
+max_symbol_exposure_pct: 25      # max notional / capital per symbol
+min_notional_usdt: 5.5           # Binance min notional buffer
+
+# Scout / analyzer (global copy-trade lead portfolios)
+time_range: "90D"
+rank_by: ROI                       # ROI | PNL | SHARP_RATIO | WIN_RATE
+pages_to_scan: 3                   # 30 portfolios per page
+top_traders_to_follow: 3
+min_win_rate: 55                   # percent
+max_mdd: 30                        # percent max drawdown
+min_sharpe: 1.2
+min_aum: 1000
+require_positive_copier_pnl: true
+min_closed_trades_sample: 20
+min_trade_score: 0.62              # 0..1 after deep trade review
+
+# Execution
+poll_interval_sec: 4
+allowed_symbols:
+  - BTCUSDT
+  - ETHUSDT
+  - SOLUSDT
+  - BNBUSDT
+  - XRPUSDT
+hedge_mode: true                   # place with positionSide LONG/SHORT
+default_margin_type: CROSSED
+
+# Persistence
+state_path: data/state.json
+logs_path: data/agent.log
