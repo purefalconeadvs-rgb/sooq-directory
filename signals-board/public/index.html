@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>إشارة — أقوى صفقات بايننس</title>
+    <title>منصة التداول الذكية — إشارة</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -13,54 +13,267 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="atmosphere" aria-hidden="true"></div>
-    <header class="hero">
-      <p class="brand">إشارة</p>
-      <h1>أقوى صفقات فيوتشر الآن</h1>
-      <p class="lede">
-        تحليل ذاتي لسوق بايننس — بدون نسخ متداولين. راجع المستويات ثم نفّذ يدوياً من حسابك.
-      </p>
-      <div class="meta" id="meta">
-        <span>جارٍ التحميل…</span>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
+        <div class="sidebar-brand">
+          <span class="brand-mark">إ</span>
+          <div>
+            <strong>إشارة</strong>
+            <small>منصة التداول الذكية</small>
+          </div>
+        </div>
+        <nav class="side-nav">
+          <button type="button" class="nav-item active" data-panel="dashboard">لوحة التحكم</button>
+          <button type="button" class="nav-item" data-panel="opportunities">فرص التداول</button>
+          <button type="button" class="nav-item" data-panel="markets">الأسواق والأسعار</button>
+          <button type="button" class="nav-item" data-panel="wallet">محفظتي</button>
+          <button type="button" class="nav-item" data-panel="trades">الصفقات</button>
+          <button type="button" class="nav-item" data-panel="alerts">
+            التنبيهات <span class="nav-badge" id="alert-badge">0</span>
+          </button>
+          <button type="button" class="nav-item" data-panel="strategies">الاستراتيجيات الذكية</button>
+          <button type="button" class="nav-item" data-panel="reports">التقارير والتحليلات</button>
+          <button type="button" class="nav-item" data-panel="settings">الإعدادات</button>
+        </nav>
+        <div class="ai-card glass">
+          <div class="ai-card-icon" aria-hidden="true">✦</div>
+          <h3>مساعد الذكاء الاصطناعي</h3>
+          <p>اسأل عن الإشارة الحالية أو مستوى المخاطرة قبل التنفيذ اليدوي.</p>
+          <button type="button" class="btn cyan" id="ai-ask-btn">اسأل الذكاء الاصطناعي</button>
+        </div>
+      </aside>
+
+      <div class="main-wrap">
+        <header class="topbar glass">
+          <button type="button" class="menu-toggle" id="menu-toggle" aria-label="فتح القائمة">☰</button>
+          <div class="topbar-title">
+            <h1>منصة التداول الذكية</h1>
+            <p id="meta">جارٍ التحميل…</p>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="icon-btn" id="refresh-btn" title="تحديث">↻</button>
+            <div class="user-chip">
+              <span>المستخدم</span>
+              <small>حساب يدوي</small>
+            </div>
+          </div>
+        </header>
+
+        <main class="content">
+          <!-- Dashboard -->
+          <section class="panel active" id="panel-dashboard" data-panel-view="dashboard">
+            <div class="stat-grid">
+              <article class="stat-card glass">
+                <div class="stat-label">إجمالي رصيد المحفظة</div>
+                <div class="stat-value" id="wallet-balance">—</div>
+                <div class="stat-sub" id="wallet-change">غير متصل بحساب بايننس</div>
+              </article>
+              <article class="stat-card glass">
+                <div class="stat-label">الربح اليومي (تقديري)</div>
+                <div class="stat-value up" id="daily-pnl">—</div>
+                <div class="stat-sub" id="daily-pnl-sub">يعتمد على إشارات اليوم</div>
+              </article>
+              <article class="stat-card glass confidence-card">
+                <div class="stat-label">مؤشر ثقة الذكاء الاصطناعي</div>
+                <div class="gauge-wrap">
+                  <svg viewBox="0 0 120 70" class="gauge" aria-hidden="true">
+                    <path class="gauge-bg" d="M10 60 A50 50 0 0 1 110 60" />
+                    <path class="gauge-fg" id="gauge-arc" d="M10 60 A50 50 0 0 1 110 60" />
+                  </svg>
+                  <div class="gauge-value" id="ai-confidence">—</div>
+                </div>
+                <div class="stat-sub" id="ai-confidence-sub">بانتظار الإشارات</div>
+              </article>
+            </div>
+
+            <div class="mid-grid">
+              <article class="glass chart-card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="chart-symbol">BTCUSDT</h2>
+                    <p>
+                      <span id="chart-price">—</span>
+                      <span id="chart-change" class="pill"></span>
+                    </p>
+                  </div>
+                  <div class="tf-group" id="tf-group">
+                    <button type="button" data-tf="15m">15د</button>
+                    <button type="button" data-tf="1h" class="active">1س</button>
+                    <button type="button" data-tf="4h">4س</button>
+                    <button type="button" data-tf="1d">1ي</button>
+                  </div>
+                </div>
+                <div class="chart-stage">
+                  <canvas id="candle-chart" width="900" height="360"></canvas>
+                  <div class="chart-overlay" id="chart-overlay">جارٍ تحميل المخطط…</div>
+                </div>
+              </article>
+
+              <article class="glass live-card">
+                <div class="card-head">
+                  <h2>أسعار مباشرة</h2>
+                </div>
+                <div id="live-prices" class="live-list">
+                  <div class="empty">لا توجد أسعار بعد</div>
+                </div>
+              </article>
+            </div>
+
+            <div class="bottom-grid">
+              <article class="glass opp-card">
+                <div class="card-head">
+                  <h2>أفضل فرص التداول بالذكاء الاصطناعي</h2>
+                </div>
+                <div class="table-wrap" id="opp-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>العملة</th>
+                        <th>نوع الصفقة</th>
+                        <th>الدخول</th>
+                        <th>الهدف</th>
+                        <th>وقف الخسارة</th>
+                        <th>المخاطرة</th>
+                        <th>الثقة</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="opp-body">
+                      <tr>
+                        <td colspan="8" class="empty">جارٍ جلب الفرص…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="glass alerts-card">
+                <div class="card-head">
+                  <h2>أحدث التنبيهات</h2>
+                </div>
+                <div id="alerts-list" class="alerts-list">
+                  <div class="empty">لا تنبيهات حالياً</div>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Other panels reuse same data -->
+          <section class="panel" id="panel-opportunities" data-panel-view="opportunities">
+            <article class="glass">
+              <div class="card-head"><h2>فرص التداول</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>العملة</th>
+                      <th>النوع</th>
+                      <th>الدخول</th>
+                      <th>الهدف</th>
+                      <th>الوقف</th>
+                      <th>الثقة</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="opp-body-full"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-markets" data-panel-view="markets">
+            <article class="glass">
+              <div class="card-head"><h2>الأسواق والأسعار</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الرمز</th>
+                      <th>السعر</th>
+                      <th>24س</th>
+                      <th>الإشارة</th>
+                      <th>القوة</th>
+                      <th>وقف</th>
+                      <th>هدف</th>
+                    </tr>
+                  </thead>
+                  <tbody id="market-body">
+                    <tr><td colspan="7" class="empty">جارٍ التحميل…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-wallet" data-panel-view="wallet">
+            <article class="glass">
+              <div class="card-head"><h2>محفظتي</h2></div>
+              <p class="panel-note">
+                التنفيذ يدوي على بايننس. الرصيد المعروض هنا رأس مال مستهدف للواجهة فقط وليس رصيد حساب حي.
+              </p>
+              <div class="stat-grid">
+                <article class="stat-card nested">
+                  <div class="stat-label">رأس المال المستهدف</div>
+                  <div class="stat-value" id="wallet-balance-2">100 USDT</div>
+                </article>
+                <article class="stat-card nested">
+                  <div class="stat-label">وضع التشغيل</div>
+                  <div class="stat-value">يدوي</div>
+                </article>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-trades" data-panel-view="trades">
+            <article class="glass">
+              <div class="card-head"><h2>الصفقات المقترحة</h2></div>
+              <div id="strong-list" class="strong-list">
+                <div class="empty">لا صفقات بعد</div>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-alerts" data-panel-view="alerts">
+            <article class="glass">
+              <div class="card-head"><h2>التنبيهات</h2></div>
+              <div id="alerts-list-full" class="alerts-list"></div>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-strategies" data-panel-view="strategies">
+            <article class="glass">
+              <div class="card-head"><h2>الاستراتيجيات الذكية</h2></div>
+              <ul class="strategy-list">
+                <li><strong>EMA + RSI متعدد الأطر</strong> — الإطار 15د مع فلتر اتجاه 1س</li>
+                <li><strong>تأكيد الحجم</strong> — يتطلب حجم أعلى من متوسط 20 شمعة</li>
+                <li><strong>إدارة ATR</strong> — وقف 1.6×ATR وهدف 1.8R</li>
+              </ul>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-reports" data-panel-view="reports">
+            <article class="glass">
+              <div class="card-head"><h2>التقارير والتحليلات</h2></div>
+              <p class="panel-note" id="reports-summary">بانتظار بيانات الإشارات…</p>
+            </article>
+          </section>
+
+          <section class="panel" id="panel-settings" data-panel-view="settings">
+            <article class="glass">
+              <div class="card-head"><h2>الإعدادات</h2></div>
+              <p class="panel-note">التحديث كل 5 دقائق · الإشارات تحليلية فقط · التنفيذ من حسابك على بايننس.</p>
+            </article>
+          </section>
+
+          <p class="disclaimer">
+            هذه إشارات تحليلية وليست توصية مالية. العقود الآجلة عالية المخاطر وقد تخسر رأس المال.
+          </p>
+        </main>
       </div>
-    </header>
+    </div>
 
-    <main>
-      <section class="strong" aria-labelledby="strong-title">
-        <div class="section-head">
-          <h2 id="strong-title">الصفقات الأقوى</h2>
-          <p>مرتبة حسب قوة الإشارة. حدّث الصفحة أو انتظر التحديث التلقائي كل 5 دقائق.</p>
-        </div>
-        <div id="strong-list" class="strong-list"></div>
-      </section>
-
-      <section class="market" aria-labelledby="market-title">
-        <div class="section-head">
-          <h2 id="market-title">سوق بايننس (أعلى حجم)</h2>
-          <p>أزواج USDT الأعلى تداولاً خلال 24 ساعة مع إشارة الوكيل.</p>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>الرمز</th>
-                <th>السعر</th>
-                <th>24س</th>
-                <th>الإشارة</th>
-                <th>القوة</th>
-                <th>وقف</th>
-                <th>هدف</th>
-              </tr>
-            </thead>
-            <tbody id="market-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <p class="disclaimer">
-        هذه إشارات تحليلية وليست توصية مالية. العقود الآجلة عالية المخاطر وقد تخسر رأس المال.
-      </p>
-    </main>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <div class="toast" id="toast" hidden></div>
     <script src="/app.js"></script>
   </body>
 </html>
