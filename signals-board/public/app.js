@@ -205,12 +205,20 @@
     }));
   }
 
-  function fmt(n, digits = 4) {
+  function fmt(n) {
     if (n == null || Number.isNaN(n)) return "—";
     const abs = Math.abs(n);
-    if (abs >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: digits });
-    return n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    let digits = 2;
+    if (abs > 0 && abs < 0.0001) digits = 10;
+    else if (abs < 0.01) digits = 8;
+    else if (abs < 1) digits = 6;
+    else if (abs < 100) digits = 4;
+    else if (abs < 1000) digits = 3;
+    return n.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    });
   }
 
   function pct(n) {
