@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>إشارة — أقوى صفقات بايننس</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <header class="hero">
+      <p class="brand">إشارة</p>
+      <h1>أقوى صفقات فيوتشر الآن</h1>
+      <p class="lede">
+        تحليل ذاتي لسوق بايننس — بدون نسخ متداولين. راجع المستويات ثم نفّذ يدوياً من حسابك.
+      </p>
+      <div class="meta" id="meta">
+        <span>جارٍ التحميل…</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="strong" aria-labelledby="strong-title">
+        <div class="section-head">
+          <h2 id="strong-title">الصفقات الأقوى</h2>
+          <p>مرتبة حسب قوة الإشارة. حدّث الصفحة أو انتظر التحديث التلقائي كل 5 دقائق.</p>
+        </div>
+        <div id="strong-list" class="strong-list"></div>
+      </section>
+
+      <section class="market" aria-labelledby="market-title">
+        <div class="section-head">
+          <h2 id="market-title">سوق بايننس (أعلى حجم)</h2>
+          <p>أزواج USDT الأعلى تداولاً خلال 24 ساعة مع إشارة الوكيل.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الرمز</th>
+                <th>السعر</th>
+                <th>24س</th>
+                <th>الإشارة</th>
+                <th>القوة</th>
+                <th>وقف</th>
+                <th>هدف</th>
+              </tr>
+            </thead>
+            <tbody id="market-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="disclaimer">
+        هذه إشارات تحليلية وليست توصية مالية. العقود الآجلة عالية المخاطر وقد تخسر رأس المال.
+      </p>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
