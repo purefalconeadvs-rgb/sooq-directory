@@ -9,7 +9,7 @@
   const SETTINGS = {
     timeframe: "15m",
     trendTimeframe: "1h",
-    klineLimit: 120,
+    klineLimit: 100,
     emaFast: 9,
     emaSlow: 21,
     rsiPeriod: 14,
@@ -108,16 +108,7 @@
     const a = lastNum(atrSeries);
     const reasons = [];
     if (f == null || s == null || r == null || a == null || a <= 0) {
-      return {
-        symbol,
-        side: "FLAT",
-        score: 0,
-        price,
-        atr: 0,
-        stop: null,
-        takeProfit: null,
-        reasons: ["بيانات غير كافية"],
-      };
+      return { symbol, side: "FLAT", score: 0, price, atr: 0, stop: null, takeProfit: null, reasons: ["بيانات غير كافية"] };
     }
     const volSlice = volumes.slice(-21, -1);
     const volAvg =
@@ -154,9 +145,7 @@
       longScore += 0.12;
       shortScore += 0.12;
       reasons.push(`حجم قوي ×${volRatio.toFixed(2)}`);
-    } else {
-      reasons.push(`حجم ضعيف ×${volRatio.toFixed(2)}`);
-    }
+    } else reasons.push(`حجم ضعيف ×${volRatio.toFixed(2)}`);
     if (fast.length >= 3 && fast[fast.length - 3] != null && slow[slow.length - 3] != null) {
       if (fast[fast.length - 3] <= slow[slow.length - 3] && f > s) {
         longScore += 0.13;
@@ -190,15 +179,22 @@
     };
   }
 
-  async function fetchJson(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url} -> ${res.status}`);
-    return res.json();
+  async function fetchJson(url, timeoutMs = 20000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+      if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+      return res.json();
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function klines(symbol, interval, limit) {
     const rows = await fetchJson(
-      `${DATA_API}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`
+      `${DATA_API}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}`,
+      15000
     );
     return rows.map((row) => ({
       open: +row[1],
@@ -235,23 +231,30 @@
     return "flat";
   }
 
-  function dubaiTime(date = new Date()) {
-    return date.toLocaleString("ar-AE", { timeZone: "Asia/Dubai", hour12: false });
+  function dubaiTime(iso) {
+    try {
+      return new Date(iso || Date.now()).toLocaleString("ar-AE", {
+        timeZone: "Asia/Dubai",
+        hour12: false,
+      });
+    } catch {
+      return String(iso || "");
+    }
   }
 
   function render(data) {
     const strong = data.strong || [];
     const symbols = data.symbols || [];
     meta.innerHTML = `
-      <span>آخر تحديث: <strong>${dubaiTime(new Date(data.updatedAt))}</strong> (توقيت دبي)</span>
-      <span>التحديث التالي كل <strong>5</strong> دقائق</span>
-      <span>رموز محلّلة: <strong>${symbols.length}</strong></span>
-      ${data.error ? `<span>خطأ: <strong>${data.error}</strong></span>` : ""}
+      <span>آخر تحديث: <strong>${dubaiTime(data.updatedAt)}</strong> (توقيت دبي)</span>
+      <span>التحديث كل <strong>5</strong> دقائق</span>
+      <span>رموز: <strong>${symbols.length}</strong></span>
+      ${data.error ? `<span>ملاحظة: <strong>${data.error}</strong></span>` : ""}
     `;
 
     if (!strong.length) {
       strongList.innerHTML =
-        '<p class="empty">لا توجد صفقات قوية الآن فوق عتبة الثقة. راقب الجدول الكامل أو انتظر التحديث التالي.</p>';
+        '<p class="empty">لا توجد صفقات قوية الآن فوق عتبة الثقة. راقب الجدول أو انتظر التحديث التالي.</p>';
     } else {
       strongList.innerHTML = strong
         .map(
@@ -279,7 +282,7 @@
 
     marketBody.innerHTML = symbols
       .map((t) => {
-        const changeClass = t.change24h >= 0 ? "up" : "down";
+        const changeClass = (t.change24h || 0) >= 0 ? "up" : "down";
         return `
         <tr>
           <td class="mono">${t.symbol}</td>
@@ -294,24 +297,31 @@
       .join("");
   }
 
-  async function buildSignals() {
-    meta.innerHTML = "<span>جارٍ تحليل السوق من بايننس…</span>";
-    const tickers = await fetchJson(`${DATA_API}/api/v3/ticker/24hr`);
+  async function fromServer() {
+    const data = await fetchJson("/api/signals", 25000);
+    if (!data || (!data.strong && !data.symbols)) throw new Error("استجابة فارغة من السيرفر");
+    if (!(data.symbols || []).length && !(data.strong || []).length) {
+      throw new Error(data.error || "لا بيانات بعد على السيرفر");
+    }
+    return data;
+  }
+
+  async function fromBinanceDirect() {
+    meta.innerHTML = "<span>تحليل مباشر من بايننس…</span>";
+    const tickers = await fetchJson(`${DATA_API}/api/v3/ticker/24hr`, 20000);
     const market = tickers
       .filter(
         (t) =>
           t.symbol.endsWith("USDT") &&
-          !t.symbol.includes("UP") &&
-          !t.symbol.includes("DOWN") &&
-          !t.symbol.includes("BEAR") &&
-          !t.symbol.includes("BULL")
+          !/(UP|DOWN|BEAR|BULL)/.test(t.symbol)
       )
       .sort((a, b) => +b.quoteVolume - +a.quoteVolume)
-      .slice(0, 40);
+      .slice(0, 12);
 
     const symbols = [];
-    const candidates = market.slice(0, 20);
-    for (const item of candidates) {
+    for (let i = 0; i < market.length; i++) {
+      const item = market[i];
+      meta.innerHTML = `<span>تحليل ${i + 1}/${market.length}: <strong>${item.symbol}</strong></span>`;
       try {
         const [entry, trend] = await Promise.all([
           klines(item.symbol, SETTINGS.timeframe, SETTINGS.klineLimit),
@@ -323,8 +333,19 @@
           change24h: +item.priceChangePercent,
           volume24h: +item.quoteVolume,
         });
+        // progressive render so the page never looks empty
+        const strong = [...symbols]
+          .filter((s) => s.side !== "FLAT" && s.score >= MIN_SCORE)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, TOP_N);
+        render({
+          updatedAt: new Date().toISOString(),
+          symbols: [...symbols].sort((a, b) => b.score - a.score),
+          strong,
+          error: null,
+        });
       } catch {
-        // skip broken symbol
+        // skip
       }
     }
     symbols.sort((a, b) => b.score - a.score);
@@ -337,11 +358,21 @@
   }
 
   async function load() {
+    meta.innerHTML = "<span>جارٍ جلب أقوى الصفقات…</span>";
     try {
-      const data = await buildSignals();
+      const data = await fromServer();
       render(data);
-    } catch (err) {
-      meta.innerHTML = `<span>تعذّر جلب الإشارات: <strong>${String(err)}</strong></span>`;
+      return;
+    } catch (serverErr) {
+      try {
+        const data = await fromBinanceDirect();
+        data.error = `تم التحميل مباشرة (السيرفر: ${String(serverErr.message || serverErr)})`;
+        render(data);
+      } catch (err) {
+        meta.innerHTML = `<span>تعذّر التحميل: <strong>${String(err.message || err)}</strong></span>`;
+        strongList.innerHTML =
+          '<p class="empty">حدّث الصفحة بعد قليل. إذا استمر الفراغ، أعد فتح الرابط.</p>';
+      }
     }
   }
 
