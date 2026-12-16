@@ -10,9 +10,8 @@ class StateStore:
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.data: dict[str, Any] = {
-            "seen_orders": {},
-            "mirrors": {},
-            "followed": [],
+            "positions": {},
+            "last_signals": {},
             "daily_pnl": 0.0,
             "day": "",
         }
@@ -22,46 +21,32 @@ class StateStore:
         if not self.path.exists():
             return
         try:
-            self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                self.data.update(loaded)
         except json.JSONDecodeError:
             pass
 
     def save(self) -> None:
         self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def seen(self, portfolio_id: str, order_key: str) -> bool:
-        bucket = self.data.setdefault("seen_orders", {}).setdefault(portfolio_id, [])
-        return order_key in bucket
+    def get_position(self, symbol: str) -> dict[str, Any] | None:
+        pos = self.data.get("positions", {}).get(symbol)
+        return dict(pos) if isinstance(pos, dict) else None
 
-    def mark_seen(self, portfolio_id: str, order_key: str) -> None:
-        bucket = self.data.setdefault("seen_orders", {}).setdefault(portfolio_id, [])
-        bucket.append(order_key)
-        # Keep memory bounded
-        if len(bucket) > 500:
-            self.data["seen_orders"][portfolio_id] = bucket[-400:]
+    def set_position(self, symbol: str, payload: dict[str, Any]) -> None:
+        self.data.setdefault("positions", {})[symbol] = payload
         self.save()
 
-    def set_followed(self, traders: list[dict[str, Any]]) -> None:
-        self.data["followed"] = traders
-        self.save()
-
-    def set_mirror(self, key: str, payload: dict[str, Any]) -> None:
-        self.data.setdefault("mirrors", {})[key] = payload
-        self.save()
-
-    def pop_mirror(self, key: str) -> dict[str, Any] | None:
-        mirrors = self.data.setdefault("mirrors", {})
-        value = mirrors.pop(key, None)
+    def clear_position(self, symbol: str) -> dict[str, Any] | None:
+        positions = self.data.setdefault("positions", {})
+        value = positions.pop(symbol, None)
         self.save()
         return value
 
-    def find_mirrors(self, portfolio_id: str, symbol: str, position_side: str) -> list[tuple[str, dict]]:
-        out = []
-        for key, payload in list(self.data.get("mirrors", {}).items()):
-            if (
-                payload.get("portfolio_id") == portfolio_id
-                and payload.get("symbol") == symbol
-                and payload.get("position_side") == position_side
-            ):
-                out.append((key, payload))
-        return out
+    def open_symbols(self) -> list[str]:
+        return list(self.data.get("positions", {}).keys())
+
+    def remember_signal(self, symbol: str, payload: dict[str, Any]) -> None:
+        self.data.setdefault("last_signals", {})[symbol] = payload
+        self.save()

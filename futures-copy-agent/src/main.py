@@ -6,28 +6,27 @@ import sys
 import time
 
 from .binance_futures import BinanceFuturesClient
-from .binance_public import BinanceCopyPublicClient
 from .config import load_settings
-from .copier import Copier
 from .logging_setup import setup_logging
+from .market_data import MarketDataClient
 from .risk import RiskManager
-from .scout import Scout
 from .state import StateStore
+from .trader import AutonomousTrader
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Binance Futures AI copy-trading agent (global lead traders)"
+        description="Binance Futures autonomous trading agent (own market signals)"
     )
     parser.add_argument(
         "--once",
         action="store_true",
-        help="Run one scout + one poll cycle then exit",
+        help="Run one signal/trade cycle then exit",
     )
     parser.add_argument(
-        "--scout-only",
+        "--signals-only",
         action="store_true",
-        help="Discover and score traders only",
+        help="Scan and print signals without placing orders",
     )
     parser.add_argument(
         "--live",
@@ -45,9 +44,10 @@ def main() -> int:
 
     logger = setup_logging(settings.log_file)
     logger.info(
-        "Starting Futures Copy Agent | mode=%s capital=%.2f USDT",
+        "Starting autonomous Futures agent | mode=%s capital=%.2f USDT symbols=%s",
         settings.trading_mode,
         settings.capital_usdt,
+        ",".join(settings.allowed_symbols),
     )
 
     if settings.is_live and (not settings.binance_api_key or not settings.binance_api_secret):
@@ -57,7 +57,7 @@ def main() -> int:
         )
         return 2
 
-    public = BinanceCopyPublicClient()
+    market = MarketDataClient()
     futures = BinanceFuturesClient(
         settings.binance_api_key,
         settings.binance_api_secret,
@@ -65,6 +65,13 @@ def main() -> int:
     )
     risk = RiskManager(settings)
     state = StateStore(settings.state_file)
+    trader = AutonomousTrader(
+        settings=settings,
+        market=market,
+        futures=futures,
+        risk=risk,
+        state=state,
+    )
 
     stopping = False
 
@@ -77,60 +84,39 @@ def main() -> int:
     signal.signal(signal.SIGTERM, _stop)
 
     try:
-        if not args.scout_only:
+        if not args.signals_only:
             futures.ping()
-        scout = Scout(public, settings)
-        traders = scout.discover()
-        if not traders:
-            logger.error("No traders passed the filters. Loosen config/settings.yaml and retry.")
-            return 1
 
-        state.set_followed(
-            [
-                {
-                    "portfolio_id": t.portfolio_id,
-                    "nickname": t.nickname,
-                    "score": t.score,
-                    "meta": t.meta,
-                    "reasons": t.reasons,
-                }
-                for t in traders
-            ]
-        )
-
-        if args.scout_only:
-            for t in traders:
-                print(f"{t.score:.3f}\t{t.nickname}\t{t.portfolio_id}\t{t.meta}")
+        if args.signals_only:
+            signals = trader.scan_signals()
+            for item in signals:
+                print(
+                    f"{item.symbol}\t{item.side}\t{item.score:.3f}\t{item.price}\t{';'.join(item.reasons)}"
+                )
             return 0
 
-        copier = Copier(
-            settings=settings,
-            public=public,
-            futures=futures,
-            risk=risk,
-            state=state,
-            traders=traders,
-        )
-        copier.bootstrap_seen()
-
         if args.once:
-            copier.poll_once()
+            trader.cycle()
             logger.info("Single cycle complete")
             return 0
 
         logger.info(
-            "Watching %s traders every %.1fs (Ctrl+C to stop)",
-            len(traders),
+            "Looping every %.1fs on %s/%s (Ctrl+C to stop)",
             settings.poll_interval_sec,
+            settings.timeframe,
+            settings.trend_timeframe,
         )
         while not stopping:
             if risk.halted():
-                logger.warning("Daily loss limit hit — pausing new entries, still polling closes")
-            copier.poll_once()
+                logger.warning("Daily loss limit hit — managing exits only")
+                signals = trader.scan_signals()
+                trader.manage_exits(signals)
+            else:
+                trader.cycle()
             time.sleep(settings.poll_interval_sec)
         return 0
     finally:
-        public.close()
+        market.close()
         futures.close()
 
 

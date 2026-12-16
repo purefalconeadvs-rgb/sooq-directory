@@ -24,20 +24,24 @@ class Settings(BaseModel):
     daily_loss_limit_pct: float = 8.0
     max_symbol_exposure_pct: float = 25
     min_notional_usdt: float = 5.5
+    take_profit_r: float = 1.8
+    stop_atr_mult: float = 1.6
 
-    time_range: str = "90D"
-    rank_by: str = "ROI"
-    pages_to_scan: int = 3
-    top_traders_to_follow: int = 3
-    min_win_rate: float = 55
-    max_mdd: float = 30
-    min_sharpe: float = 1.2
-    min_aum: float = 1000
-    require_positive_copier_pnl: bool = True
-    min_closed_trades_sample: int = 20
-    min_trade_score: float = 0.62
+    timeframe: str = "15m"
+    trend_timeframe: str = "1h"
+    kline_limit: int = 120
+    ema_fast: int = 9
+    ema_slow: int = 21
+    rsi_period: int = 14
+    rsi_long_min: float = 48
+    rsi_long_max: float = 68
+    rsi_short_min: float = 32
+    rsi_short_max: float = 52
+    atr_period: int = 14
+    min_signal_score: float = 0.62
+    min_volume_ratio: float = 1.05
 
-    poll_interval_sec: float = 4
+    poll_interval_sec: float = 30
     allowed_symbols: list[str] = Field(
         default_factory=lambda: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
     )
