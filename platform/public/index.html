@@ -13,21 +13,28 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <!-- Subscription gate -->
+    <!-- Private password gate (no payments yet) -->
     <div class="gate" id="gate">
       <div class="gate-card glass">
         <p class="brand-mini">صفقات المتداولين الرابحة</p>
-        <h1>اشترك لرؤية الصفقات المولّدة بالذكاء الاصطناعي</h1>
+        <h1>دخول خاص</h1>
         <p class="lede">
-          كريبتو · فوركس · ذهب · عقود — فوري وفيوتشرز. نفّذ يدوياً على أي منصة تختارها.
+          الموقع خاص بك فقط. أدخل رقم الدخول لعرض كل الإشارات والبيانات. الدفع يُربط لاحقاً.
         </p>
-        <ul class="gate-points">
-          <li>دمج أخبار + تحليلات عالمية + شخصية + فني</li>
-          <li>أسعار دخول ووقف وهدف واضحة</li>
-          <li>قسم عملات جديدة واكتتابات وإطلاقات السوق</li>
-        </ul>
-        <button type="button" class="btn green wide" id="subscribe-btn">تفعيل الاشتراك التجريبي</button>
-        <p class="gate-note">نسخة تجريبية محلية — بوابة الدفع تُربط لاحقاً</p>
+        <form id="login-form" class="login-form">
+          <label for="password-input">رقم الدخول</label>
+          <input
+            id="password-input"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="••••••••"
+          />
+          <p class="gate-error" id="login-error" hidden></p>
+          <button type="submit" class="btn green wide" id="login-btn">دخول</button>
+        </form>
+        <p class="gate-note">بدون اشتراك مدفوع حالياً — وصول محمي برقم سري فقط</p>
       </div>
     </div>
 
@@ -47,7 +54,7 @@
           <button type="button" class="nav-item" data-panel="listings">الأسواق الجديدة</button>
           <button type="button" class="nav-item" data-panel="alerts">التنبيهات <span class="nav-badge" id="alert-badge">0</span></button>
           <button type="button" class="nav-item" data-panel="sources">مصادر الذكاء</button>
-          <button type="button" class="nav-item" data-panel="subscribe">الاشتراك</button>
+          <button type="button" class="nav-item" data-panel="access">الوصول</button>
           <button type="button" class="nav-item" data-panel="settings">الإعدادات</button>
         </nav>
         <div class="ai-card glass">
@@ -66,7 +73,7 @@
           </div>
           <div class="topbar-actions">
             <button type="button" class="icon-btn" id="refresh-btn" title="تحديث">↻</button>
-            <div class="user-chip"><span>مشترك</span><small>تجريبي</small></div>
+            <div class="user-chip"><span>وصول خاص</span><small>محمي</small></div>
           </div>
         </header>
 
@@ -189,18 +196,21 @@
             </article>
           </section>
 
-          <section class="panel" data-panel-view="subscribe">
+          <section class="panel" data-panel-view="access">
             <article class="glass">
-              <div class="card-head"><h2>الاشتراك</h2></div>
-              <p class="panel-note">حالتك: <strong id="sub-status">مشترك تجريبي</strong>. بوابة الدفع الحقيقية تُربط لاحقاً دون التأثير على إشارات العرض الحالية.</p>
-              <button type="button" class="btn cyan" id="logout-btn">إلغاء التفعيل التجريبي</button>
+              <div class="card-head"><h2>الوصول الخاص</h2></div>
+              <p class="panel-note">
+                حالتك: <strong id="access-status">مسجّل الدخول</strong>.
+                الموقع خاص بك برقم سري — لا دفع حالياً. الدفع يُضاف لاحقاً عند الطلب.
+              </p>
+              <button type="button" class="btn cyan" id="logout-btn">تسجيل الخروج</button>
             </article>
           </section>
 
           <section class="panel" data-panel-view="settings">
             <article class="glass">
               <div class="card-head"><h2>الإعدادات</h2></div>
-              <p class="panel-note">التحديث كل 5 دقائق · إشارات تحليلية فقط · لا نشر Netlify حتى اكتمال المنصة بقرار صريح.</p>
+              <p class="panel-note">التحديث كل 5 دقائق · إشارات تحليلية فقط · لا نشر Netlify حتى إذن صريح من أحمد.</p>
             </article>
           </section>
 
