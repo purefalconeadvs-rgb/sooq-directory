@@ -1,12 +1,13 @@
 {
-  "name": "ishara-platform",
-  "version": "1.0.0",
+  "name": "stmr-platform",
+  "version": "2.0.0",
   "private": true,
-  "description": "Arabic AI subscription trading signals platform",
+  "description": "صفقات المتداولين الرابحة — private AI market analytics platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test:indicators": "node -e \"require('./lib/indicators'); require('./lib/analyze'); console.log('ok')\""
   },
   "engines": {
     "node": ">=18"

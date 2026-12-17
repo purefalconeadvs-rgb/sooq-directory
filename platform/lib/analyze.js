@@ -1,0 +1,345 @@
+"use strict";
+
+const {
+  lastNum,
+  ema,
+  sma,
+  rsi,
+  atr,
+  macd,
+  bollinger,
+  vwap,
+  supportResistance,
+  candlePatterns,
+  volumeRatio,
+} = require("./indicators");
+
+const TIMEFRAMES = ["5m", "15m", "30m", "1h", "4h", "1d"];
+
+function riskFromAtr(price, atrVal) {
+  if (!price || !atrVal) return "unknown";
+  const pct = (atrVal / price) * 100;
+  if (pct < 1.2) return "low";
+  if (pct < 2.5) return "medium";
+  return "high";
+}
+
+function scoreSide(longScore, shortScore, minScore = 0.62) {
+  if (longScore >= shortScore && longScore >= minScore) return { side: "LONG", score: longScore };
+  if (shortScore > longScore && shortScore >= minScore) return { side: "SHORT", score: shortScore };
+  return { side: "WAIT", score: Math.max(longScore, shortScore) };
+}
+
+/**
+ * Analyze one symbol using multi-timeframe candle maps.
+ * @param {object} opts
+ * @param {string} opts.symbol
+ * @param {Record<string, Array>} opts.candlesByTf  e.g. { '15m': [...], '1h': [...] }
+ * @param {object} [opts.meta] change24h, volume24h, funding, openInterest
+ */
+function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
+  const primaryTf = candlesByTf["15m"]?.length ? "15m" : Object.keys(candlesByTf)[0];
+  const entry = candlesByTf[primaryTf];
+  if (!entry || entry.length < 50) {
+    return null;
+  }
+
+  const closes = entry.map((c) => c.close);
+  const volumes = entry.map((c) => c.volume);
+  const price = closes[closes.length - 1];
+  const emaFast = ema(closes, 9);
+  const emaSlow = ema(closes, 21);
+  const sma50 = sma(closes, 50);
+  const r = lastNum(rsi(closes, 14));
+  const a = lastNum(atr(entry, 14));
+  const f = lastNum(emaFast);
+  const s = lastNum(emaSlow);
+  const s50 = lastNum(sma50);
+  const macdSet = macd(closes);
+  const macdHist = lastNum(macdSet.hist);
+  const macdLine = lastNum(macdSet.line);
+  const bb = bollinger(closes, 20, 2);
+  const bbUpper = lastNum(bb.upper);
+  const bbLower = lastNum(bb.lower);
+  const bbMid = lastNum(bb.mid);
+  const vw = lastNum(vwap(entry));
+  const vr = volumeRatio(volumes, 20);
+  const sr = supportResistance(entry, 48);
+  const patterns = candlePatterns(entry);
+
+  if (f == null || s == null || r == null || a == null || a <= 0) return null;
+
+  const reasons = [];
+  const failFactors = [];
+  let longScore = 0;
+  let shortScore = 0;
+
+  if (f > s) {
+    longScore += 0.18;
+    reasons.push({ ar: "EMA9 فوق EMA21 على الإطار الأساسي", en: "EMA9 above EMA21 on primary TF" });
+  } else {
+    shortScore += 0.18;
+    reasons.push({ ar: "EMA9 تحت EMA21 على الإطار الأساسي", en: "EMA9 below EMA21 on primary TF" });
+  }
+
+  if (s50 != null) {
+    if (price > s50) {
+      longScore += 0.08;
+      reasons.push({ ar: "السعر فوق SMA50", en: "Price above SMA50" });
+    } else {
+      shortScore += 0.08;
+      reasons.push({ ar: "السعر تحت SMA50", en: "Price below SMA50" });
+    }
+  }
+
+  if (r >= 48 && r <= 68) {
+    longScore += 0.14;
+    reasons.push({ ar: `RSI ضمن زخم صاعد معتدل (${r.toFixed(1)})`, en: `RSI moderate bullish (${r.toFixed(1)})` });
+  } else if (r >= 32 && r <= 52) {
+    shortScore += 0.14;
+    reasons.push({ ar: `RSI ضمن زخم هابط معتدل (${r.toFixed(1)})`, en: `RSI moderate bearish (${r.toFixed(1)})` });
+  } else if (r > 72) {
+    failFactors.push({ ar: "RSI مرتفع جداً — خطر تشبع شرائي", en: "RSI very high — overbought risk" });
+    shortScore += 0.05;
+  } else if (r < 28) {
+    failFactors.push({ ar: "RSI منخفض جداً — خطر تشبع بيعي", en: "RSI very low — oversold risk" });
+    longScore += 0.05;
+  }
+
+  if (macdHist != null && macdLine != null) {
+    if (macdHist > 0 && macdLine > 0) {
+      longScore += 0.12;
+      reasons.push({ ar: "MACD إيجابي فوق خط الإشارة", en: "MACD histogram positive above signal" });
+    } else if (macdHist < 0 && macdLine < 0) {
+      shortScore += 0.12;
+      reasons.push({ ar: "MACD سلبي تحت خط الإشارة", en: "MACD histogram negative below signal" });
+    } else {
+      failFactors.push({ ar: "MACD متضارب مع الاتجاه", en: "MACD mixed vs trend" });
+    }
+  }
+
+  if (bbUpper != null && bbLower != null && bbMid != null) {
+    if (price > bbMid && price < bbUpper) {
+      longScore += 0.06;
+      reasons.push({ ar: "السعر في النصف العلوي من بولينجر", en: "Price in upper half of Bollinger" });
+    } else if (price < bbMid && price > bbLower) {
+      shortScore += 0.06;
+      reasons.push({ ar: "السعر في النصف السفلي من بولينجر", en: "Price in lower half of Bollinger" });
+    }
+    if (price >= bbUpper) failFactors.push({ ar: "ملامسة الحد العلوي لبولينجر", en: "Touching upper Bollinger band" });
+    if (price <= bbLower) failFactors.push({ ar: "ملامسة الحد السفلي لبولينجر", en: "Touching lower Bollinger band" });
+  }
+
+  if (vw != null) {
+    if (price >= vw) {
+      longScore += 0.06;
+      reasons.push({ ar: "السعر فوق VWAP الجلسة", en: "Price above session VWAP" });
+    } else {
+      shortScore += 0.06;
+      reasons.push({ ar: "السعر تحت VWAP الجلسة", en: "Price below session VWAP" });
+    }
+  }
+
+  if (vr != null && vr >= 1.25) {
+    longScore += 0.05;
+    shortScore += 0.05;
+    reasons.push({ ar: `حجم غير معتاد ×${vr.toFixed(2)}`, en: `Unusual volume ×${vr.toFixed(2)}` });
+  }
+
+  if (patterns.includes("bullish_engulfing") || patterns.includes("hammer_like")) {
+    longScore += 0.05;
+    reasons.push({ ar: "نمط شمعة داعم للصعود", en: "Bullish candle pattern" });
+  }
+  if (patterns.includes("bearish_engulfing")) {
+    shortScore += 0.05;
+    reasons.push({ ar: "نمط شمعة داعم للهبوط", en: "Bearish candle pattern" });
+  }
+
+  // Higher timeframe bias
+  const htfOrder = ["1h", "4h", "1d"];
+  let htfBias = "FLAT";
+  for (const tf of htfOrder) {
+    const bars = candlesByTf[tf];
+    if (!bars || bars.length < 30) continue;
+    const c = bars.map((x) => x.close);
+    const ef = lastNum(ema(c, 9));
+    const es = lastNum(ema(c, 21));
+    if (ef == null || es == null) continue;
+    htfBias = ef > es * 1.0005 ? "LONG" : ef < es * 0.9995 ? "SHORT" : "FLAT";
+    reasons.push({
+      ar: `اتجاه ${tf}: ${htfBias === "LONG" ? "صاعد" : htfBias === "SHORT" ? "هابط" : "محايد"}`,
+      en: `${tf} bias: ${htfBias}`,
+    });
+    if (htfBias === "LONG") longScore += 0.12;
+    if (htfBias === "SHORT") shortScore += 0.12;
+    break;
+  }
+
+  if (htfBias === "LONG" && shortScore > longScore) {
+    failFactors.push({ ar: "تعارض مع الإطار الأعلى", en: "Conflicts with higher timeframe" });
+  }
+  if (htfBias === "SHORT" && longScore > shortScore) {
+    failFactors.push({ ar: "تعارض مع الإطار الأعلى", en: "Conflicts with higher timeframe" });
+  }
+
+  // Funding / OI soft signals when present
+  if (meta.fundingRate != null) {
+    const fr = Number(meta.fundingRate);
+    if (fr > 0.0003) {
+      shortScore += 0.03;
+      failFactors.push({ ar: "تمويل مرتفع — ازدحام مراكز شراء", en: "Elevated funding — long crowding" });
+    } else if (fr < -0.0003) {
+      longScore += 0.03;
+      failFactors.push({ ar: "تمويل سالب — ازدحام مراكز بيع", en: "Negative funding — short crowding" });
+    }
+  }
+
+  let { side, score } = scoreSide(longScore, shortScore, 0.62);
+  if (side === "LONG" && htfBias === "SHORT") side = "WAIT";
+  if (side === "SHORT" && htfBias === "LONG") side = "WAIT";
+
+  const stopDist = a * 1.6;
+  const entryZone =
+    side === "LONG"
+      ? { low: price - a * 0.25, high: price }
+      : side === "SHORT"
+        ? { low: price, high: price + a * 0.25 }
+        : { low: price - a * 0.2, high: price + a * 0.2 };
+
+  const stop =
+    side === "LONG" ? price - stopDist : side === "SHORT" ? price + stopDist : null;
+  const tp1 =
+    side === "LONG" ? price + stopDist * 1.0 : side === "SHORT" ? price - stopDist * 1.0 : null;
+  const tp2 =
+    side === "LONG" ? price + stopDist * 1.8 : side === "SHORT" ? price - stopDist * 1.8 : null;
+  const tp3 =
+    side === "LONG" ? price + stopDist * 2.6 : side === "SHORT" ? price - stopDist * 2.6 : null;
+
+  const reward = tp2 != null && stop != null ? Math.abs(tp2 - price) : 0;
+  const risk = stop != null ? Math.abs(price - stop) : 0;
+  const rr = risk > 0 ? reward / risk : null;
+
+  const issuedAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+
+  const cancelConditions = [
+    { ar: "إغلاق دون/فوق وقف الخسارة", en: "Close beyond stop loss" },
+    { ar: "انتهاء صلاحية الإشارة (4 ساعات)", en: "Signal expiry (4 hours)" },
+    { ar: "انعكاس واضح على الإطار الساعة ضد الاتجاه", en: "Clear 1h reversal against bias" },
+  ];
+
+  const strengthMethod = {
+    ar: "مجموع أوزان: EMA/SMA + RSI + MACD + بولينجر + VWAP + حجم + انحياز إطار أعلى (حد أدنى 0.62 للدخول)",
+    en: "Weighted sum: EMA/SMA + RSI + MACD + Bollinger + VWAP + volume + HTF bias (min 0.62 to enter)",
+  };
+
+  return {
+    id: `${symbol}-${issuedAt}`,
+    symbol,
+    name: symbol.replace("USDT", "").replace("BUSD", ""),
+    venue: "Binance",
+    market: "crypto",
+    tradeType: meta.tradeType || "spot",
+    side,
+    status: side === "WAIT" ? "waiting" : "active",
+    score: Math.min(1, score),
+    // Do NOT present score as calibrated win probability
+    scoreIsCalibratedProbability: false,
+    currentPrice: price,
+    entryZone,
+    entryPrice: price,
+    takeProfit1: tp1,
+    takeProfit2: tp2,
+    takeProfit3: tp3,
+    stopPrice: stop,
+    riskReward: rr,
+    riskLevel: riskFromAtr(price, a),
+    reasons,
+    failFactors,
+    cancelConditions,
+    issuedAt,
+    expiresAt,
+    primaryTf,
+    timeframesAnalyzed: Object.keys(candlesByTf),
+    strengthMethod,
+    indicators: {
+      rsi: r,
+      atr: a,
+      ema9: f,
+      ema21: s,
+      sma50: s50,
+      macdHist,
+      bbUpper,
+      bbLower,
+      vwap: vw,
+      volumeRatio: vr,
+      support: sr.support,
+      resistance: sr.resistance,
+      patterns,
+      htfBias,
+    },
+    change24h: meta.change24h ?? null,
+    volume24h: meta.volume24h ?? null,
+    fundingRate: meta.fundingRate ?? null,
+    openInterest: meta.openInterest ?? null,
+    dataSource: "binance-data-api",
+    dataUpdatedAt: meta.dataUpdatedAt || issuedAt,
+  };
+}
+
+function buildRadar(opportunities, tickers) {
+  const active = opportunities.filter((o) => o.side === "LONG" || o.side === "SHORT");
+  const waiting = opportunities.filter((o) => o.side === "WAIT");
+  const byVol = [...active].sort((a, b) => (b.volumeRatio || b.indicators?.volumeRatio || 0) - (a.volumeRatio || a.indicators?.volumeRatio || 0));
+  const unusualVolume = active.filter((o) => (o.indicators?.volumeRatio || 0) >= 1.4).slice(0, 10);
+  const breakouts = active.filter((o) => {
+    const px = o.currentPrice;
+    const res = o.indicators?.resistance;
+    const sup = o.indicators?.support;
+    if (o.side === "LONG" && res && px >= res * 0.998) return true;
+    if (o.side === "SHORT" && sup && px <= sup * 1.002) return true;
+    return false;
+  });
+
+  const movers = (tickers || [])
+    .slice()
+    .sort((a, b) => Math.abs(b.change24h || 0) - Math.abs(a.change24h || 0))
+    .slice(0, 12)
+    .map((t) => ({
+      symbol: t.symbol,
+      change24h: t.change24h,
+      lastPrice: t.lastPrice,
+      quoteVolume: t.quoteVolume,
+    }));
+
+  const heat = (tickers || []).slice(0, 36).map((t) => ({
+    symbol: t.symbol,
+    change24h: t.change24h,
+  }));
+
+  const avgChange =
+    heat.length > 0 ? heat.reduce((a, h) => a + (h.change24h || 0), 0) / heat.length : 0;
+
+  return {
+    generatedAt: new Date().toISOString(),
+    marketBias: avgChange > 0.4 ? "risk_on" : avgChange < -0.4 ? "risk_off" : "neutral",
+    avgChange24h: avgChange,
+    topOpportunities: active.slice(0, 8),
+    waitingCount: waiting.length,
+    unusualVolume,
+    breakouts: breakouts.slice(0, 8),
+    topMovers: movers,
+    heatmap: heat,
+    methodology: {
+      ar: "الرادار مبني على بيانات Binance الفعلية فقط: حجم نسبي، اختراق دعم/مقاومة محلي، وزخم 24س.",
+      en: "Radar uses real Binance data only: relative volume, local S/R breaks, 24h momentum.",
+    },
+  };
+}
+
+module.exports = {
+  TIMEFRAMES,
+  analyzeSymbol,
+  buildRadar,
+  scoreSide,
+};
