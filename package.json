@@ -1,0 +1,9 @@
+{
+  "name": "sooq-directory",
+  "private": true,
+  "version": "2.0.0",
+  "dependencies": {
+    "@netlify/blobs": "^9.1.2",
+    "@netlify/functions": "^3.0.0"
+  }
+}
