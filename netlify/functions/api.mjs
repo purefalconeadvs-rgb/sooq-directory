@@ -62,7 +62,7 @@ async function loadCache() {
   try {
     const store = await getCacheStore();
     const raw = await store.get("dashboard", { type: "json" });
-    return raw || null;
+    return raw ? binance.withoutStablecoins(raw) : null;
   } catch {
     return null;
   }
@@ -150,8 +150,9 @@ async function refresh() {
     error: null,
     platformName: "صفقات المتداولين الرابحة",
   };
-  await saveCache(cache);
-  return cache;
+  const cleaned = binance.withoutStablecoins(cache);
+  await saveCache(cleaned);
+  return cleaned;
 }
 
 async function getFreshCache(force = false) {
@@ -159,12 +160,18 @@ async function getFreshCache(force = false) {
   const age = existing?.updatedAt
     ? Date.now() - new Date(existing.updatedAt).getTime()
     : Infinity;
-  if (!force && existing && age < 5 * 60 * 1000) return existing;
+  // Force refresh when cache still contains stablecoin leftovers
+  const hasStable =
+    existing &&
+    [...(existing.opportunities || []), ...(existing.tickers || [])].some((o) =>
+      binance.isStableUsdtPair(o.symbol)
+    );
+  if (!force && !hasStable && existing && age < 5 * 60 * 1000) return existing;
   try {
     return await refresh();
   } catch (err) {
     if (existing) {
-      return {
+      return binance.withoutStablecoins({
         ...existing,
         error: String(err.message || err),
         dataHealth: {
@@ -172,7 +179,7 @@ async function getFreshCache(force = false) {
           ok: false,
           warning: String(err.message || err),
         },
-      };
+      });
     }
     throw err;
   }

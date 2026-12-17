@@ -184,7 +184,7 @@ async function refresh() {
       }
     }
 
-    cache = {
+    cache = binance.withoutStablecoins({
       updatedAt: new Date().toISOString(),
       opportunities,
       active,
@@ -205,7 +205,7 @@ async function refresh() {
       },
       error: null,
       platformName: "صفقات المتداولين الرابحة",
-    };
+    });
     console.log(
       `[platform] refreshed active=${active.length} wait=${waiting.length} tickers=${tickers.length}`
     );
