@@ -1,12 +1,16 @@
-# صفقات المتداولين الرابحة — إعداد بناء فقط.
-# قاعدة ملزمة: لا تنشر على Netlify حتى اكتمال المنصة وإذن أحمد الصريح.
-# هذا الملف يجهّز المسارات؛ النشر معطّل قرارياً وليس آلياً من الوكلاء.
+# صفقات المتداولين الرابحة — نشر Netlify بإذن أحمد الصريح (2026-12-17)
 
 [build]
   publish = "platform/public"
-  command = "echo 'Build artifacts ready — do not auto-publish without explicit Ahmed approval'"
+  functions = "netlify/functions"
+  command = "npm install"
 
-[dev]
-  command = "npm --prefix platform start"
-  port = 4055
-  targetPort = 4055
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["platform/lib/**"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api"
+  status = 200
+  force = true
