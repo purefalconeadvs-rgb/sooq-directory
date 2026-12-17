@@ -1,0 +1,12 @@
+# صفقات المتداولين الرابحة — إعداد بناء فقط.
+# قاعدة ملزمة: لا تنشر على Netlify حتى اكتمال المنصة وإذن أحمد الصريح.
+# هذا الملف يجهّز المسارات؛ النشر معطّل قرارياً وليس آلياً من الوكلاء.
+
+[build]
+  publish = "platform/public"
+  command = "echo 'Build artifacts ready — do not auto-publish without explicit Ahmed approval'"
+
+[dev]
+  command = "npm --prefix platform start"
+  port = 4055
+  targetPort = 4055

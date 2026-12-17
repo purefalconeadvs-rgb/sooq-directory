@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>صفقات المتداولين الرابحة</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Subscription gate -->
+    <div class="gate" id="gate">
+      <div class="gate-card glass">
+        <p class="brand-mini">صفقات المتداولين الرابحة</p>
+        <h1>اشترك لرؤية الصفقات المولّدة بالذكاء الاصطناعي</h1>
+        <p class="lede">
+          كريبتو · فوركس · ذهب · عقود — فوري وفيوتشرز. نفّذ يدوياً على أي منصة تختارها.
+        </p>
+        <ul class="gate-points">
+          <li>دمج أخبار + تحليلات عالمية + شخصية + فني</li>
+          <li>أسعار دخول ووقف وهدف واضحة</li>
+          <li>قسم عملات جديدة واكتتابات وإطلاقات السوق</li>
+        </ul>
+        <button type="button" class="btn green wide" id="subscribe-btn">تفعيل الاشتراك التجريبي</button>
+        <p class="gate-note">نسخة تجريبية محلية — بوابة الدفع تُربط لاحقاً</p>
+      </div>
+    </div>
+
+    <div class="app-shell" id="app" hidden>
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <span class="brand-mark">ص</span>
+          <div>
+            <strong>صفقات المتداولين الرابحة</strong>
+            <small>منصة اشتراكات ذكية</small>
+          </div>
+        </div>
+        <nav class="side-nav">
+          <button type="button" class="nav-item active" data-panel="dashboard">لوحة التحكم</button>
+          <button type="button" class="nav-item" data-panel="opportunities">فرص التداول</button>
+          <button type="button" class="nav-item" data-panel="markets">الأسواق والأسعار</button>
+          <button type="button" class="nav-item" data-panel="listings">الأسواق الجديدة</button>
+          <button type="button" class="nav-item" data-panel="alerts">التنبيهات <span class="nav-badge" id="alert-badge">0</span></button>
+          <button type="button" class="nav-item" data-panel="sources">مصادر الذكاء</button>
+          <button type="button" class="nav-item" data-panel="subscribe">الاشتراك</button>
+          <button type="button" class="nav-item" data-panel="settings">الإعدادات</button>
+        </nav>
+        <div class="ai-card glass">
+          <h3>مساعد الذكاء الاصطناعي</h3>
+          <p>ملخص سريع لأقوى صفقة حالياً من المصادر المدمجة.</p>
+          <button type="button" class="btn cyan" id="ai-ask-btn">اسأل عن أقوى صفقة</button>
+        </div>
+      </aside>
+
+      <div class="main-wrap">
+        <header class="topbar glass">
+          <button type="button" class="menu-toggle" id="menu-toggle" aria-label="القائمة">☰</button>
+          <div class="topbar-title">
+            <h1>صفقات المتداولين الرابحة</h1>
+            <p id="meta">جارٍ التحميل…</p>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="icon-btn" id="refresh-btn" title="تحديث">↻</button>
+            <div class="user-chip"><span>مشترك</span><small>تجريبي</small></div>
+          </div>
+        </header>
+
+        <main class="content">
+          <section class="panel active" data-panel-view="dashboard">
+            <div class="filters glass">
+              <button type="button" class="chip active" data-filter="all">الكل</button>
+              <button type="button" class="chip" data-filter="crypto">كريبتو</button>
+              <button type="button" class="chip" data-filter="forex">فوركس</button>
+              <button type="button" class="chip" data-filter="gold">ذهب</button>
+              <button type="button" class="chip" data-filter="contracts">عقود</button>
+              <button type="button" class="chip" data-filter="spot">فوري</button>
+              <button type="button" class="chip" data-filter="futures">فيوتشرز</button>
+            </div>
+
+            <div class="stat-grid">
+              <article class="stat-card glass">
+                <div class="stat-label">أقوى ثقة الآن</div>
+                <div class="stat-value" id="top-confidence">—</div>
+                <div class="stat-sub" id="top-symbol">بانتظار الإشارات</div>
+              </article>
+              <article class="stat-card glass">
+                <div class="stat-label">عدد الفرص النشطة</div>
+                <div class="stat-value up" id="opp-count">0</div>
+                <div class="stat-sub">تحديث كل 5 دقائق</div>
+              </article>
+              <article class="stat-card glass">
+                <div class="stat-label">متوسط ثقة الذكاء</div>
+                <div class="stat-value" id="avg-confidence">—</div>
+                <div class="stat-sub">من المصادر الأربعة المدمجة</div>
+              </article>
+            </div>
+
+            <article class="glass">
+              <div class="card-head"><h2>أفضل فرص التداول بالذكاء الاصطناعي</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الأصل</th>
+                      <th>السوق</th>
+                      <th>النوع</th>
+                      <th>الاتجاه</th>
+                      <th>دخول</th>
+                      <th>هدف</th>
+                      <th>وقف</th>
+                      <th>الثقة</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="opp-body">
+                    <tr><td colspan="9" class="empty">جارٍ جلب الفرص…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <div class="bottom-grid">
+              <article class="glass">
+                <div class="card-head"><h2>أسعار مباشرة</h2></div>
+                <div id="live-prices" class="live-list"><div class="empty">لا أسعار بعد</div></div>
+              </article>
+              <article class="glass">
+                <div class="card-head"><h2>أحدث التنبيهات</h2></div>
+                <div id="alerts-list" class="alerts-list"><div class="empty">لا تنبيهات</div></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="panel" data-panel-view="opportunities">
+            <article class="glass">
+              <div class="card-head"><h2>كل الفرص</h2></div>
+              <div id="opp-cards" class="opp-cards"><div class="empty">لا فرص</div></div>
+            </article>
+          </section>
+
+          <section class="panel" data-panel-view="markets">
+            <article class="glass">
+              <div class="card-head"><h2>الأسواق والأسعار</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الرمز</th>
+                      <th>السوق</th>
+                      <th>سعر الدخول</th>
+                      <th>24س</th>
+                      <th>الإشارة</th>
+                      <th>الوقف</th>
+                      <th>الهدف</th>
+                    </tr>
+                  </thead>
+                  <tbody id="market-body"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel" data-panel-view="listings">
+            <div id="listings-root" class="listings-grid"></div>
+          </section>
+
+          <section class="panel" data-panel-view="alerts">
+            <article class="glass">
+              <div class="card-head"><h2>التنبيهات</h2></div>
+              <div id="alerts-list-full" class="alerts-list"></div>
+            </article>
+          </section>
+
+          <section class="panel" data-panel-view="sources">
+            <article class="glass">
+              <div class="card-head"><h2>مصادر اتخاذ القرار</h2></div>
+              <div class="sources-grid">
+                <div class="source-card"><h3>الأخبار</h3><p>عناوين وزخم إعلامي مرتبط بالأصل</p></div>
+                <div class="source-card"><h3>تحليلات عالمية</h3><p>اتجاه مؤسساتي وإطارات أعلى</p></div>
+                <div class="source-card"><h3>تحليلات شخصية</h3><p>ملف مخاطرة المشترك وتفضيلاته</p></div>
+                <div class="source-card"><h3>تحليل فني</h3><p>EMA / RSI / حجم / تقلب</p></div>
+              </div>
+              <div id="source-sample" class="panel-note" style="padding:1rem"></div>
+            </article>
+          </section>
+
+          <section class="panel" data-panel-view="subscribe">
+            <article class="glass">
+              <div class="card-head"><h2>الاشتراك</h2></div>
+              <p class="panel-note">حالتك: <strong id="sub-status">مشترك تجريبي</strong>. بوابة الدفع الحقيقية تُربط لاحقاً دون التأثير على إشارات العرض الحالية.</p>
+              <button type="button" class="btn cyan" id="logout-btn">إلغاء التفعيل التجريبي</button>
+            </article>
+          </section>
+
+          <section class="panel" data-panel-view="settings">
+            <article class="glass">
+              <div class="card-head"><h2>الإعدادات</h2></div>
+              <p class="panel-note">التحديث كل 5 دقائق · إشارات تحليلية فقط · لا نشر Netlify حتى اكتمال المنصة بقرار صريح.</p>
+            </article>
+          </section>
+
+          <p class="disclaimer">إشارات تحليلية وليست توصية مالية. قد تخسر رأس المال. التنفيذ مسؤوليتك على منصتك.</p>
+        </main>
+      </div>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <div class="toast" id="toast" hidden></div>
+    <div class="trade-modal" id="trade-modal" hidden>
+      <div class="trade-modal-card glass">
+        <button type="button" class="modal-close" id="modal-close">×</button>
+        <h2 id="modal-title">تفاصيل الصفقة</h2>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

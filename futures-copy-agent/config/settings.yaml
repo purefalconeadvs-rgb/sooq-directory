@@ -1,0 +1,44 @@
+# Tuned for a ~100 USDT Futures budget. Conservative by design.
+capital_usdt: 100
+trading_mode: dry_run  # dry_run | live
+
+# Risk
+max_leverage: 5
+max_open_positions: 2
+max_margin_per_trade_pct: 12      # max margin per trade as % of capital
+risk_per_trade_pct: 2.0          # soft stop distance target (% of price via ATR)
+daily_loss_limit_pct: 8.0        # halt new entries after this daily drawdown
+max_symbol_exposure_pct: 25      # max notional / capital per symbol
+min_notional_usdt: 5.5           # Binance min notional buffer
+take_profit_r: 1.8               # take profit as multiple of stop distance
+stop_atr_mult: 1.6               # stop distance = ATR * mult
+
+# Own signal engine (no copy traders)
+timeframe: "15m"                 # entry timeframe
+trend_timeframe: "1h"            # higher-timeframe trend filter
+kline_limit: 120
+ema_fast: 9
+ema_slow: 21
+rsi_period: 14
+rsi_long_min: 48
+rsi_long_max: 68
+rsi_short_min: 32
+rsi_short_max: 52
+atr_period: 14
+min_signal_score: 0.62           # 0..1 confidence to enter
+min_volume_ratio: 1.05           # vs 20-bar average volume
+
+# Execution
+poll_interval_sec: 30
+allowed_symbols:
+  - BTCUSDT
+  - ETHUSDT
+  - SOLUSDT
+  - BNBUSDT
+  - XRPUSDT
+hedge_mode: true                   # place with positionSide LONG/SHORT
+default_margin_type: CROSSED
+
+# Persistence
+state_path: data/state.json
+logs_path: data/agent.log

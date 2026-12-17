@@ -1,0 +1,14 @@
+{
+  "name": "signals-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Binance Futures signal board — strongest trades, refresh every 5 minutes",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

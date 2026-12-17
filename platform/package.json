@@ -1,0 +1,14 @@
+{
+  "name": "ishara-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arabic AI subscription trading signals platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
