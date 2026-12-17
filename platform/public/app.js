@@ -1,6 +1,5 @@
 (() => {
   const REFRESH_MS = 5 * 60 * 1000;
-  const SUB_KEY = "stmr_subscribed_v1";
 
   const els = {
     gate: document.getElementById("gate"),
@@ -19,7 +18,10 @@
     alertBadge: document.getElementById("alert-badge"),
     listingsRoot: document.getElementById("listings-root"),
     sourceSample: document.getElementById("source-sample"),
-    subStatus: document.getElementById("sub-status"),
+    accessStatus: document.getElementById("access-status"),
+    loginForm: document.getElementById("login-form"),
+    loginError: document.getElementById("login-error"),
+    passwordInput: document.getElementById("password-input"),
     sidebar: document.getElementById("sidebar"),
     backdrop: document.getElementById("sidebar-backdrop"),
     toast: document.getElementById("toast"),
@@ -29,6 +31,7 @@
   };
 
   const state = {
+    authenticated: false,
     signals: [],
     listings: [],
     filter: "all",
@@ -36,24 +39,47 @@
     error: null,
   };
 
-  function isSubscribed() {
-    return localStorage.getItem(SUB_KEY) === "1";
+  function applyGate() {
+    const on = state.authenticated;
+    els.gate.hidden = on;
+    els.app.hidden = !on;
+    if (els.accessStatus) {
+      els.accessStatus.textContent = on ? "مسجّل الدخول" : "غير مسجّل";
+    }
+    if (on) refresh();
   }
 
-  function setSubscribed(on) {
-    if (on) localStorage.setItem(SUB_KEY, "1");
-    else localStorage.removeItem(SUB_KEY);
+  async function checkSession() {
+    try {
+      const data = await fetchJson("/api/session");
+      state.authenticated = Boolean(data.authenticated);
+    } catch {
+      state.authenticated = false;
+    }
     applyGate();
   }
 
-  function applyGate() {
-    const on = isSubscribed();
-    els.gate.hidden = on;
-    els.app.hidden = !on;
-    if (els.subStatus) {
-      els.subStatus.textContent = on ? "مشترك تجريبي" : "غير مفعّل";
+  async function login(password) {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "فشل الدخول");
     }
-    if (on) refresh();
+    state.authenticated = true;
+    applyGate();
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    state.authenticated = false;
+    state.signals = [];
+    state.listings = [];
+    applyGate();
   }
 
   function showToast(msg) {
@@ -135,19 +161,25 @@
   }
 
   async function fetchJson(url) {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+    if (res.status === 401) {
+      state.authenticated = false;
+      applyGate();
+      throw new Error("يلزم تسجيل الدخول");
+    }
     if (!res.ok) throw new Error(`${url} → ${res.status}`);
     return res.json();
   }
 
   async function refresh() {
-    if (!isSubscribed()) return;
+    if (!state.authenticated) return;
     els.meta.textContent = "جارٍ التحديث…";
     try {
       let dash;
       try {
         dash = await fetchJson("/api/dashboard");
-      } catch {
+      } catch (err) {
+        if (!state.authenticated) return;
         const [signals, listings] = await Promise.all([
           fetchJson("/api/signals"),
           fetchJson("/api/listings").catch(() => ({ listings: [] })),
@@ -425,14 +457,25 @@
     els.backdrop.hidden = true;
   }
 
-  document.getElementById("subscribe-btn")?.addEventListener("click", () => {
-    setSubscribed(true);
-    showToast("تم تفعيل الاشتراك التجريبي");
+  els.loginForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (els.loginError) els.loginError.hidden = true;
+    const password = els.passwordInput?.value || "";
+    try {
+      await login(password);
+      if (els.passwordInput) els.passwordInput.value = "";
+      showToast("تم الدخول");
+    } catch (err) {
+      if (els.loginError) {
+        els.loginError.textContent = err.message || "رقم الدخول غير صحيح";
+        els.loginError.hidden = false;
+      }
+    }
   });
 
-  document.getElementById("logout-btn")?.addEventListener("click", () => {
-    setSubscribed(false);
-    showToast("أُلغي التفعيل التجريبي");
+  document.getElementById("logout-btn")?.addEventListener("click", async () => {
+    await logout();
+    showToast("تم تسجيل الخروج");
   });
 
   document.getElementById("refresh-btn")?.addEventListener("click", () => refresh());
@@ -476,8 +519,8 @@
     openModal(list[idx]);
   });
 
-  applyGate();
+  checkSession();
   setInterval(() => {
-    if (isSubscribed()) refresh();
+    if (state.authenticated) refresh();
   }, REFRESH_MS);
 })();

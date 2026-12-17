@@ -3,12 +3,41 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { URL } = require("url");
 
 const PORT = Number(process.env.PORT || 4055);
 const PUBLIC_DIR = path.join(__dirname, "public");
 const DATA_API = "https://data-api.binance.vision";
 const REFRESH_MS = 5 * 60 * 1000;
+const COOKIE_NAME = "stmr_session";
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function loadDotEnv() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq < 1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (!(key in process.env)) process.env[key] = val;
+  }
+}
+
+loadDotEnv();
+
+const SITE_PASSWORD = String(process.env.SITE_PASSWORD || "").trim();
+const SESSION_SECRET =
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 
 const FOREX_GOLD = [
   { symbol: "EURUSD", name: "يورو / دولار", market: "forex", type: "spot", base: 1.08 },
@@ -296,24 +325,142 @@ function contentType(filePath) {
   return "application/octet-stream";
 }
 
-function sendJson(res, status, body) {
+function sendJson(res, status, body, extraHeaders = {}) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    ...extraHeaders,
   });
   res.end(JSON.stringify(body));
 }
 
-const server = http.createServer((req, res) => {
+function parseCookies(req) {
+  const header = req.headers.cookie || "";
+  const out = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
+function signToken(exp) {
+  const payload = `ok.${exp}`;
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [ok, expStr, sig] = parts;
+  if (ok !== "ok") return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  const expected = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(`${ok}.${expStr}`)
+    .digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isAuthed(req) {
+  if (!SITE_PASSWORD) return false;
+  const cookies = parseCookies(req);
+  return verifyToken(cookies[COOKIE_NAME]);
+}
+
+function sessionCookie(token) {
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  return `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+function clearSessionCookie() {
+  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function passwordsMatch(input, expected) {
+  const a = Buffer.from(String(input || ""));
+  const b = Buffer.from(String(expected || ""));
+  if (a.length !== b.length) {
+    crypto.timingSafeEqual(b, b);
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
+}
+
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+
   if (url.pathname === "/api/health") {
-    return sendJson(res, 200, { ok: true, updatedAt: cache.updatedAt, platform: "صفقات المتداولين الرابحة" });
+    return sendJson(res, 200, {
+      ok: true,
+      platform: "صفقات المتداولين الرابحة",
+      private: true,
+      authenticated: isAuthed(req),
+      passwordConfigured: Boolean(SITE_PASSWORD),
+    });
   }
-  if (url.pathname === "/api/signals" || url.pathname === "/api/dashboard") {
+
+  if (url.pathname === "/api/session" && req.method === "GET") {
+    return sendJson(res, 200, {
+      authenticated: isAuthed(req),
+      passwordConfigured: Boolean(SITE_PASSWORD),
+    });
+  }
+
+  if (url.pathname === "/api/login" && req.method === "POST") {
+    if (!SITE_PASSWORD) {
+      return sendJson(res, 503, { ok: false, error: "لم يُضبط رقم الدخول بعد" });
+    }
+    try {
+      const raw = await readBody(req);
+      const body = raw ? JSON.parse(raw) : {};
+      if (!passwordsMatch(body.password, SITE_PASSWORD)) {
+        return sendJson(res, 401, { ok: false, error: "رقم الدخول غير صحيح" });
+      }
+      const token = signToken(Date.now() + SESSION_TTL_MS);
+      return sendJson(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(token) });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "طلب غير صالح" });
+    }
+  }
+
+  if (url.pathname === "/api/logout" && req.method === "POST") {
+    return sendJson(res, 200, { ok: true }, { "Set-Cookie": clearSessionCookie() });
+  }
+
+  if (
+    url.pathname === "/api/signals" ||
+    url.pathname === "/api/dashboard" ||
+    url.pathname === "/api/listings"
+  ) {
+    if (!isAuthed(req)) {
+      return sendJson(res, 401, { ok: false, error: "يلزم تسجيل الدخول" });
+    }
+    if (url.pathname === "/api/listings") {
+      return sendJson(res, 200, {
+        updatedAt: cache.updatedAt,
+        listings: cache.listings || buildListings(),
+      });
+    }
     return sendJson(res, 200, cache);
-  }
-  if (url.pathname === "/api/listings") {
-    return sendJson(res, 200, { updatedAt: cache.updatedAt, listings: cache.listings || buildListings() });
   }
 
   let filePath = url.pathname === "/" ? "/index.html" : url.pathname;
@@ -334,8 +481,14 @@ const server = http.createServer((req, res) => {
 });
 
 async function boot() {
-  console.log(`صفقات المتداولين الرابحة → http://127.0.0.1:${PORT}`);
-  server.listen(PORT, "127.0.0.1");
+  if (!SITE_PASSWORD) {
+    console.error(
+      "[platform] SITE_PASSWORD غير مضبوط — ضع الرقم في platform/.env أو متغير البيئة قبل التشغيل."
+    );
+    process.exit(1);
+  }
+  console.log(`صفقات المتداولين الرابحة (خاص) → http://127.0.0.1:${PORT}`);
+  server.listen(PORT, "0.0.0.0");
   await refresh();
   setInterval(refresh, REFRESH_MS);
 }
