@@ -9,8 +9,4 @@
   node_bundler = "esbuild"
   included_files = ["platform/lib/**"]
 
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api"
-  status = 200
-  force = true
+# Function api.mjs uses config.path = /api/* — do NOT redirect away from it.
