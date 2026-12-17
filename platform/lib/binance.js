@@ -52,6 +52,10 @@ const STABLE_BASES = new Set([
   "SUSD",
   "USTC",
   "USDS",
+  "RLUSD",
+  "USD0",
+  "USDG",
+  "USDT",
 ]);
 
 function isLeveragedOrWeird(symbol) {
