@@ -10,7 +10,7 @@
       loginLeede: "منصة تحليل مالي خاصة. أدخل رقم الدخول لعرض البيانات المحمية على السيرفر.",
       passwordLabel: "رقم الدخول",
       loginBtn: "دخول",
-      loginNote: "بدون دفع حالياً · لا صفقات تلقائية · بيانات كريبتو حقيقية من Binance",
+      loginNote: "بدون دفع حالياً · لا صفقات تلقائية · بيانات سوق فعلية",
       navDashboard: "لوحة التحكم",
       navOpps: "الفرص",
       navRadar: "رادار السوق",
@@ -25,7 +25,7 @@
       statActive: "فرص نشطة",
       statWait: "انتظار",
       statTop: "أقوى درجة",
-      statSource: "المصدر",
+      statSource: "السوق",
       colSymbol: "الأصل",
       colSide: "الاتجاه",
       colEntry: "دخول",
@@ -67,7 +67,7 @@
       loginLeede: "Private analytics platform. Enter the access code to load server-protected data.",
       passwordLabel: "Access code",
       loginBtn: "Sign in",
-      loginNote: "No payments yet · no auto trading · real Binance crypto data",
+      loginNote: "No payments yet · no auto trading · real market data",
       navDashboard: "Dashboard",
       navOpps: "Opportunities",
       navRadar: "Market radar",
@@ -82,7 +82,7 @@
       statActive: "Active",
       statWait: "Waiting",
       statTop: "Top score",
-      statSource: "Source",
+      statSource: "Market",
       colSymbol: "Symbol",
       colSide: "Side",
       colEntry: "Entry",
@@ -202,7 +202,7 @@
   }
 
   function showToast(msg) {
-    els.toast.textContent = msg;
+    els.toast.textContent = displayText(msg);
     els.toast.hidden = false;
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => {
@@ -348,7 +348,7 @@
     const levelCells = levels.map(([name,value,cls],i)=>`<div class="level-cell ${cls}"><span>${escapeHtml(name)}</span><div class="level-value">${escapeHtml(i===5?value:fmt(value))}</div></div>`).join("");
     return `<article class="card">
       <div class="card-top">
-        <div class="asset-identity"><span class="asset-icon" aria-hidden="true">${escapeHtml(symbol.replace(/USDT$/,"").slice(0,3))}</span><div><h3>${escapeHtml(symbol)}</h3><div class="meta-line">${escapeHtml(o.venue || "—")} · ${escapeHtml(o.tradeType || "—")}</div></div></div>
+        <div class="asset-identity"><span class="asset-icon" aria-hidden="true">${escapeHtml(symbol.replace(/USDT$/,"").slice(0,3))}</span><div><h3>${escapeHtml(symbol)}</h3><div class="meta-line">${escapeHtml("STMR")} · ${escapeHtml(o.tradeType || "—")}</div></div></div>
         <span class="side ${sideClass(o.side)}">${sideLabel(o.side)}</span>
       </div>
       <div class="asset-price"><div><div class="asset-price-label">${t("currentPrice")}</div><div class="price-amount">${fmt(o.currentPrice)}</div></div><span class="change-badge ${color}">${fmtPct(o.change24h)}</span></div>
@@ -376,7 +376,7 @@
     els.statActive.textContent = state.data ? String(active.length) : "—";
     els.statWait.textContent = state.data ? String(waiting.length) : "—";
     els.statTop.textContent = grades.length ? Math.max(...grades) + "/100" : "—";
-    els.statSource.textContent = state.data?.dataHealth?.source || "—";
+    els.statSource.textContent = state.data ? marketLabel() : "—";
     document.getElementById("result-count").textContent = state.data ? (state.lang==="ar" ? `${list.length} من ${all.length} فرصة · ${t("scoreNote")}` : `${list.length} of ${all.length} · ${t("scoreNote")}`) : t("loading");
 
     if (state.view === "cards") {
@@ -615,7 +615,7 @@
     const f = state.forex;
     if (!f) return;
     document.getElementById("forex-badge").textContent = f.available ? L("متصل", "Connected") : t("forexOff");
-    document.getElementById("forex-reason").textContent = L(f.reason?.ar || "", f.reason?.en || "");
+    document.getElementById("forex-reason").textContent = displayText(L(f.reason?.ar || "", f.reason?.en || ""));
     document.getElementById("forex-setup").innerHTML = (L(f.setupRequired?.ar, f.setupRequired?.en) || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
   }
 
@@ -626,8 +626,8 @@
     if (!cv) { el.textContent = ""; return; }
     const ex = cv.excluded || {};
     el.textContent = L(
-      `التغطية: حُلّل ${cv.analyzedOk ?? "—"} من ${cv.analyzed ?? "—"} زوجاً (الحد الأعلى ${cv.cap}) من أصل ${cv.eligible ?? "—"} زوجاً مؤهلاً و${cv.exchangeTradingSymbols ?? "—"} زوجاً قيد التداول على Binance ${state.market} · مستبعد: مستقرة/مستقرة ${ex.stableStable ?? 0}، غير اتجاهية ${ex.nonDirectional ?? 0}، مقابل عملة ورقية ${ex.fiatQuoted ?? 0}، سيولة منخفضة ${ex.belowLiquidity ?? 0} · بيانات بيانات الأزواج ${dubaiTime(cv.exchangeInfoFetchedAt)} · أسعار 24س ${dubaiTime(cv.ticker24hFetchedAt)}`,
-      `Coverage: ${cv.analyzedOk ?? "—"} of ${cv.analyzed ?? "—"} pairs analysed (cap ${cv.cap}) out of ${cv.eligible ?? "—"} eligible and ${cv.exchangeTradingSymbols ?? "—"} TRADING Binance ${state.market} pairs · excluded: stable/stable ${ex.stableStable ?? 0}, non-directional ${ex.nonDirectional ?? 0}, fiat-quoted ${ex.fiatQuoted ?? 0}, below liquidity ${ex.belowLiquidity ?? 0} · metadata ${dubaiTime(cv.exchangeInfoFetchedAt)} · 24h tickers ${dubaiTime(cv.ticker24hFetchedAt)} (UAE)`
+      `التغطية: حُلّل ${cv.analyzedOk ?? "—"} من ${cv.analyzed ?? "—"} زوجاً (الحد الأعلى ${cv.cap}) من أصل ${cv.eligible ?? "—"} زوجاً مؤهلاً و${cv.exchangeTradingSymbols ?? "—"} زوجاً قيد التداول في ${marketLabel()} · مستبعد: مستقرة/مستقرة ${ex.stableStable ?? 0}، غير اتجاهية ${ex.nonDirectional ?? 0}، مقابل عملة ورقية ${ex.fiatQuoted ?? 0}، سيولة منخفضة ${ex.belowLiquidity ?? 0} · بيانات الأزواج ${dubaiTime(cv.exchangeInfoFetchedAt)} · أسعار 24س ${dubaiTime(cv.ticker24hFetchedAt)}`,
+      `Coverage: ${cv.analyzedOk ?? "—"} of ${cv.analyzed ?? "—"} pairs analysed (cap ${cv.cap}) out of ${cv.eligible ?? "—"} eligible and ${cv.exchangeTradingSymbols ?? "—"} trading ${marketLabel()} pairs · excluded: stable/stable ${ex.stableStable ?? 0}, non-directional ${ex.nonDirectional ?? 0}, fiat-quoted ${ex.fiatQuoted ?? 0}, below liquidity ${ex.belowLiquidity ?? 0} · metadata ${dubaiTime(cv.exchangeInfoFetchedAt)} · 24h tickers ${dubaiTime(cv.ticker24hFetchedAt)} (UAE)`
     );
   }
 
@@ -643,8 +643,21 @@
       : `<div class="notice">${t("noAlerts")}</div>`;
   }
 
+  function marketLabel() {
+    return state.market === 'futures' ? (state.lang === 'ar' ? 'العقود الآجلة' : 'Futures') : (state.lang === 'ar' ? 'السوق الفوري' : 'Spot');
+  }
+  // Presentation labels only: source provenance is retained unchanged in server data.
+  function displayText(value) {
+    return String(value ?? '')
+      .replace(/https?:\/\/[^\s"<>]*(?:binance|netlify|railway)[^\s"<>]*/gi, state.lang === 'ar' ? 'اتصال بيانات السوق' : 'market data connection')
+      .replace(/binance-usdm-futures/gi, state.lang === 'ar' ? 'بيانات العقود الآجلة' : 'futures market data')
+      .replace(/binance-data-api/gi, state.lang === 'ar' ? 'بيانات السوق الفوري' : 'spot market data')
+      .replace(/(?:data-api\.)?binance\.(?:vision|com)/gi, state.lang === 'ar' ? 'مزود بيانات السوق' : 'market data provider')
+      .replace(/binance/gi, state.lang === 'ar' ? 'السوق' : 'market')
+      .replace(/netlify|railway/gi, state.lang === 'ar' ? 'الخادم' : 'server');
+  }
   function escapeHtml(s) {
-    return String(s ?? "")
+    return displayText(s)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -700,7 +713,7 @@
         [L("موعد التمويل القادم", "Next funding time"), dubaiTime(signal.funding?.nextFundingTime)],
         [L("افتراض المحاكاة", "Simulation assumption"), L("بدون رافعة؛ التمويل والهامش والتصفية غير محسوبة", "Unleveraged; funding, margin and liquidation not modelled")]
       ] : []),
-      [state.lang === "ar" ? "المصدر" : "Source", `${signal.dataSource || ""} @ ${signal.dataUpdatedAt || ""}`],
+      [state.lang === "ar" ? "بيانات السوق" : "Market data", `${marketLabel()} · ${signal.dataUpdatedAt || ""}`],
     ];
     els.modalBody.innerHTML =
       rows.map(([k, v]) => `<div class="modal-row"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong></div>`).join("") +
@@ -754,7 +767,7 @@
   }
 
   function showHealth(health, status) {
-    const source = health?.source || "—", lag = health?.lagMs;
+    const source = marketLabel(), lag = health?.lagMs;
     els.dataPill.textContent = source + (lag!=null && Number.isFinite(Number(lag)) ? " · "+lag+" ms" : "");
     els.dataPill.dataset.health = status;
     document.getElementById("status-indicator").dataset.health = status;
@@ -766,7 +779,7 @@
       ? L('السوق الفوري — شراء أو انتظار/تجنّب؛ لا صفقات بيع قصير. سجل مستقل.','Cash spot — buy or wait/avoid; no short positions. Independent journal.')
       : L('عقود USD-M الدائمة — بيانات عقود مستقلة وشراء/بيع تجريبي. بدون رافعة؛ التمويل والتصفية غير محسوبة في النتائج.','USD-M perpetual futures — independent data and LONG/SHORT simulation. Unleveraged; funding and liquidation not included.');
     const el=document.getElementById('market-unavailable');el.hidden=state.data?.dataHealth?.ok!==false;
-    el.textContent=el.hidden?'':(state.data?.dataHealth?.warning||L('البيانات غير متاحة','Data unavailable'));
+    el.textContent=el.hidden?'':displayText(state.data?.dataHealth?.warning||L('البيانات غير متاحة','Data unavailable'));
   }
   async function switchMarket(market){
     if(!['spot','futures'].includes(market)||market===state.market||state.paperBusy)return;
@@ -820,12 +833,12 @@
     try {
       const data = await fetchJson("/api/admin/overview");
       if(!state.authenticated)return;
-      els.adminJson.textContent = JSON.stringify(data, null, 2);
+      els.adminJson.textContent = displayText(JSON.stringify(data, null, 2));
       const fields=Object.entries(data||{}).filter(([,v])=>typeof v==="number"||typeof v==="boolean"||typeof v==="string");
       document.getElementById("admin-overview").innerHTML=fields.map(([key,value])=>`<article class="stat"><span>${escapeHtml(key)}</span><strong>${escapeHtml(value)}</strong></article>`).join("");
     } catch (err) {
       if(err.staleMarket)return;
-      els.adminJson.textContent = String(err.message || err);
+      els.adminJson.textContent = displayText(err.message || err);
     }
   }
 
