@@ -1,0 +1,8 @@
+# Local Netlify folder
+.netlify
+
+# Dependencies (installed by the build command)
+node_modules/
+
+.env*
+*.private.json

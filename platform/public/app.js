@@ -1,59 +1,203 @@
 (() => {
   const REFRESH_MS = 5 * 60 * 1000;
-  const SUB_KEY = "stmr_subscribed_v1";
+  const I18N = {
+    ar: {
+      brand: "صفقات المتداولين الرابحة",
+      openingPlatform: "جارٍ فتح المنصة…",
+      dataConnection: "اتصال البيانات", connecting: "جارٍ الاتصال", marketOverview: "نظرة عامة على السوق", overviewPending: "تُعرض ملخصات السوق عند اكتمال تحديث البيانات.", marketAverage: "متوسط الحركة خلال 24 ساعة", searchSymbol: "ابحث عن عملة", allOpportunities: "جميع الفرص", technicalDetails: "التفاصيل التقنية", priceLevels: "مستويات الأسعار — ليست شموعاً تاريخية", currentPrice: "السعر الحالي", scoreGrade: "درجة الإشارة", risk: "المخاطر", sourceLive: "تم تحديث البيانات", sourceWarn: "تحذير في البيانات", refreshFailed: "تعذر تحديث البيانات", loading: "جارٍ تحميل البيانات…", noAlerts: "لا توجد تنبيهات حالياً", emptyOpps: "لا توجد فرص مطابقة للفلاتر الحالية.", emptyMarkets: "لا توجد بيانات أسعار متاحة.", emptyAssistant: "اكتب اسم العملة أو سؤالك لعرض تحليل البيانات المتوفرة.", scoreNote: "درجة تقييم وليست احتمالاً للنجاح.",
+      brandSub: "تحليل ذكي · تنفيذ يدوي",
+      loginTitle: "دخول خاص",
+      loginLeede: "منصة تحليل مالي خاصة. أدخل رقم الدخول لعرض البيانات المحمية على السيرفر.",
+      passwordLabel: "رقم الدخول",
+      loginBtn: "دخول",
+      loginNote: "بدون دفع حالياً · لا صفقات تلقائية · بيانات كريبتو حقيقية من Binance",
+      navDashboard: "لوحة التحكم",
+      navOpps: "الفرص",
+      navRadar: "رادار السوق",
+      navMarkets: "الأسواق",
+      navPerf: "الأداء",
+      navAlerts: "التنبيهات",
+      navAssistant: "المساعد",
+      navAdmin: "لوحة المالك",
+      navSettings: "الإعدادات",
+      viewTable: "جدول",
+      viewCards: "بطاقات",
+      statActive: "فرص نشطة",
+      statWait: "انتظار",
+      statTop: "أقوى درجة",
+      statSource: "المصدر",
+      colSymbol: "الأصل",
+      colSide: "الاتجاه",
+      colEntry: "دخول",
+      colStop: "وقف",
+      colRR: "R:R",
+      colScore: "القوة",
+      colPrice: "السعر",
+      colVol: "الحجم",
+      radarTitle: "رادار السوق الذكي",
+      radarTop: "أقوى الفرص",
+      radarVol: "حجم غير معتاد",
+      radarMovers: "الأكثر حركة",
+      askPlaceholder: "اسأل عن BTCUSDT أو أقوى فرصة",
+      askBtn: "تحليل",
+      askDisclaimer: "يعتمد على بيانات المخزن فقط — لا يخترع أسعاراً.",
+      accessTitle: "الوصول",
+      accessBody: "جلسة محمية على السيرفر. الدفع لاحقاً.",
+      logout: "تسجيل الخروج",
+      details: "تفاصيل",
+      all: "الكل",
+      long: "شراء",
+      short: "بيع",
+      wait: "انتظار",
+      filterLong: "شراء",
+      filterShort: "بيع",
+      filterWait: "انتظار",
+      filterCrypto: "كريبتو",
+      filterHigh: "مخاطرة عالية",
+      filterMed: "متوسطة",
+      filterLow: "منخفضة",
+      navForex: "الفوركس", perfDay: "اليوم (توقيت الإمارات)", perfReload: "تحديث", perfTick: "فحص يدوي محدود", perfActivate: "بدء التتبع التجريبي", perfTrades: "الصفقات التجريبية لليوم", perfAssumptions: "افتراضات المحاكاة", forexTitle: "تحليل الفوركس", forexOff: "غير متصل", forexSetup: "المطلوب لتفعيل الفوركس", forexNoMix: "صفحة مستقلة: لا تُخلط أزواج الكريبتو مع الفوركس ولا تُعرض أسعار أو إشارات غير حقيقية.",
+    },
+    en: {
+      brand: "Winning Traders Deals",
+      openingPlatform: "Opening platform…",
+      dataConnection: "Data connection", connecting: "Connecting", marketOverview: "Market overview", overviewPending: "Market summaries appear after the data refresh.", marketAverage: "Average 24h change", searchSymbol: "Search assets", allOpportunities: "All opportunities", technicalDetails: "Technical details", priceLevels: "Price levels — not historical candles", currentPrice: "Current price", scoreGrade: "Signal score", risk: "Risk", sourceLive: "Data updated", sourceWarn: "Data warning", refreshFailed: "Refresh failed", loading: "Loading data…", noAlerts: "No alerts at the moment", emptyOpps: "No opportunities match the current filters.", emptyMarkets: "No market prices available.", emptyAssistant: "Enter an asset or question to analyze the available data.", scoreNote: "Rating, not a probability of success.",
+      brandSub: "AI analysis · manual execution",
+      loginTitle: "Private access",
+      loginLeede: "Private analytics platform. Enter the access code to load server-protected data.",
+      passwordLabel: "Access code",
+      loginBtn: "Sign in",
+      loginNote: "No payments yet · no auto trading · real Binance crypto data",
+      navDashboard: "Dashboard",
+      navOpps: "Opportunities",
+      navRadar: "Market radar",
+      navMarkets: "Markets",
+      navPerf: "Performance",
+      navAlerts: "Alerts",
+      navAssistant: "Assistant",
+      navAdmin: "Owner panel",
+      navSettings: "Settings",
+      viewTable: "Table",
+      viewCards: "Cards",
+      statActive: "Active",
+      statWait: "Waiting",
+      statTop: "Top score",
+      statSource: "Source",
+      colSymbol: "Symbol",
+      colSide: "Side",
+      colEntry: "Entry",
+      colStop: "Stop",
+      colRR: "R:R",
+      colScore: "Strength",
+      colPrice: "Price",
+      colVol: "Volume",
+      radarTitle: "Smart market radar",
+      radarTop: "Top opportunities",
+      radarVol: "Unusual volume",
+      radarMovers: "Top movers",
+      askPlaceholder: "Ask about BTCUSDT or top opportunity",
+      askBtn: "Analyze",
+      askDisclaimer: "Grounded on cached data only — never invents prices.",
+      accessTitle: "Access",
+      accessBody: "Server-backed session. Payments later.",
+      logout: "Sign out",
+      details: "Details",
+      all: "All",
+      long: "Long",
+      short: "Short",
+      wait: "Wait",
+      filterLong: "Long",
+      filterShort: "Short",
+      filterWait: "Wait",
+      filterCrypto: "Crypto",
+      filterHigh: "High risk",
+      filterMed: "Medium",
+      filterLow: "Low",
+      navForex: "Forex", perfDay: "Day (UAE time)", perfReload: "Reload", perfTick: "Bounded manual check", perfActivate: "Start demo tracking", perfTrades: "Paper trades for the day", perfAssumptions: "Simulation assumptions", forexTitle: "Forex analysis", forexOff: "Not connected", forexSetup: "Required to enable forex", forexNoMix: "Separate page: crypto pairs are never mixed with forex and no unreal prices or signals are shown.",
+    },
+  };
 
   const els = {
     gate: document.getElementById("gate"),
     app: document.getElementById("app"),
     meta: document.getElementById("meta"),
-    topConfidence: document.getElementById("top-confidence"),
-    topSymbol: document.getElementById("top-symbol"),
-    oppCount: document.getElementById("opp-count"),
-    avgConfidence: document.getElementById("avg-confidence"),
-    oppBody: document.getElementById("opp-body"),
-    marketBody: document.getElementById("market-body"),
-    oppCards: document.getElementById("opp-cards"),
-    livePrices: document.getElementById("live-prices"),
+    pageTitle: document.getElementById("page-title"),
+    loginForm: document.getElementById("login-form"),
+    loginError: document.getElementById("login-error"),
+    passwordInput: document.getElementById("password-input"),
+    filters: document.getElementById("filters"),
+    dashList: document.getElementById("dash-list"),
+    dashTable: document.getElementById("dash-table"),
+    dashTableWrap: document.getElementById("dash-table-wrap"),
+    oppList: document.getElementById("opp-list"),
+    marketsBody: document.getElementById("markets-body"),
+    marketsAvailability: document.getElementById("markets-availability"),
+    heatmap: document.getElementById("heatmap"),
+    radarBias: document.getElementById("radar-bias"),
+    radarTop: document.getElementById("radar-top"),
+    radarVol: document.getElementById("radar-vol"),
+    radarMovers: document.getElementById("radar-movers"),
+    perfCards: document.getElementById("perf-cards"),
+    perfNote: document.getElementById("perf-note"),
     alertsList: document.getElementById("alerts-list"),
-    alertsListFull: document.getElementById("alerts-list-full"),
     alertBadge: document.getElementById("alert-badge"),
-    listingsRoot: document.getElementById("listings-root"),
-    sourceSample: document.getElementById("source-sample"),
-    subStatus: document.getElementById("sub-status"),
+    assistantLog: document.getElementById("assistant-log"),
+    assistantForm: document.getElementById("assistant-form"),
+    assistantInput: document.getElementById("assistant-input"),
+    adminJson: document.getElementById("admin-json"),
+    dataPill: document.getElementById("data-pill"),
     sidebar: document.getElementById("sidebar"),
     backdrop: document.getElementById("sidebar-backdrop"),
     toast: document.getElementById("toast"),
-    tradeModal: document.getElementById("trade-modal"),
+    modal: document.getElementById("trade-modal"),
     modalTitle: document.getElementById("modal-title"),
     modalBody: document.getElementById("modal-body"),
+    chart: document.getElementById("level-chart"),
+    statActive: document.getElementById("stat-active"),
+    statWait: document.getElementById("stat-wait"),
+    statTop: document.getElementById("stat-top"),
+    statSource: document.getElementById("stat-source"),
   };
 
   const state = {
-    signals: [],
-    listings: [],
+    authenticated: false,
+    lang: localStorage.getItem("stmr_lang") === "en" ? "en" : "ar",
+    theme: localStorage.getItem("stmr_theme") === "light" ? "light" : "dark",
+    view: localStorage.getItem("stmr_view") === "table" ? "table" : "cards",
     filter: "all",
-    updatedAt: null,
-    error: null,
+    query: "",
+    refreshId: 0,
+    loading: false,
+    panel: "dashboard",
+    data: null,
+    radar: null,
+    performance: null,
+    alerts: [],
+    paper: null,
+    paperDay: null,
+    paperBusy: false,
+    forex: null,
   };
 
-  function isSubscribed() {
-    return localStorage.getItem(SUB_KEY) === "1";
+  const t = (key) => I18N[state.lang][key] || I18N.ar[key] || key;
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang === "ar" ? "ar" : "en";
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      node.textContent = t(node.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+      node.placeholder = t(node.getAttribute("data-i18n-placeholder"));
+    });
+    document.getElementById("lang-toggle").textContent = state.lang === "ar" ? "EN" : "ع";
+    const search = document.getElementById("symbol-search");
+    search.setAttribute("aria-label", t("searchSymbol"));
+    if (!els.assistantLog.querySelector(".bubble")) els.assistantLog.textContent = t("emptyAssistant");
   }
 
-  function setSubscribed(on) {
-    if (on) localStorage.setItem(SUB_KEY, "1");
-    else localStorage.removeItem(SUB_KEY);
-    applyGate();
-  }
-
-  function applyGate() {
-    const on = isSubscribed();
-    els.gate.hidden = on;
-    els.app.hidden = !on;
-    if (els.subStatus) {
-      els.subStatus.textContent = on ? "مشترك تجريبي" : "غير مفعّل";
-    }
-    if (on) refresh();
+  function applyTheme() {
+    document.documentElement.dataset.theme = state.theme;
   }
 
   function showToast(msg) {
@@ -65,308 +209,428 @@
     }, 2800);
   }
 
-  function fmtPrice(n) {
-    if (n == null || Number.isNaN(Number(n))) return "—";
+  function fmt(n, digits = 4) {
+    if (n == null || n === "" || !Number.isFinite(Number(n))) return "—";
     const v = Number(n);
     const abs = Math.abs(v);
     if (abs >= 1000) return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
     if (abs >= 1) return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 });
-    if (abs >= 0.01) return v.toFixed(5);
-    return v.toPrecision(4);
-  }
-
-  function fmtPct(n) {
-    if (n == null || Number.isNaN(Number(n))) return "—";
-    const v = Number(n);
-    const sign = v > 0 ? "+" : "";
-    return `${sign}${v.toFixed(2)}%`;
-  }
-
-  function fmtConf(n) {
-    if (n == null) return "—";
-    return `${Math.round(Number(n) * 100)}%`;
+    if (v === 0) return "0.00";
+    return v.toLocaleString("en-US", {maximumSignificantDigits: Math.min(6, Math.max(3, digits)), useGrouping: false});
   }
 
   function sideLabel(side) {
-    if (side === "LONG" || side === "BUY") return "شراء";
-    if (side === "SHORT" || side === "SELL") return "بيع";
-    return side || "—";
-  }
-
-  function marketLabel(m) {
-    return (
-      {
-        crypto: "كريبتو",
-        forex: "فوركس",
-        gold: "ذهب",
-        contracts: "عقود",
-      }[m] || m || "—"
-    );
-  }
-
-  function typeLabel(t) {
-    return t === "futures" ? "فيوتشرز" : t === "spot" ? "فوري" : t || "—";
+    if (side === "LONG") return t("long");
+    if (side === "SHORT") return t("short");
+    return t("wait");
   }
 
   function sideClass(side) {
-    if (side === "LONG" || side === "BUY") return "up";
-    if (side === "SHORT" || side === "SELL") return "down";
-    return "";
+    if (side === "LONG") return "long";
+    if (side === "SHORT") return "short";
+    return "wait";
   }
 
-  function normalizeSignal(s) {
-    return {
-      ...s,
-      type: s.type || s.tradeType || "spot",
-      entry: s.entry ?? s.entryPrice ?? s.price,
-      takeProfit: s.takeProfit ?? s.takeProfitPrice ?? s.tp,
-      stopLoss: s.stopLoss ?? s.stopPrice ?? s.sl,
-      confidence: s.confidence ?? s.score,
-    };
-  }
-
-  function filteredSignals() {
-    const f = state.filter;
-    return state.signals.filter((s) => {
-      if (f === "all") return true;
-      if (f === "spot" || f === "futures") return s.type === f;
-      return s.market === f;
-    });
-  }
-
-  async function fetchJson(url) {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) throw new Error(`${url} → ${res.status}`);
+  async function fetchJson(url, opts = {}) {
+    const res = await fetch(url, { cache: "no-store", credentials: "same-origin", ...opts });
+    if (res.status === 401) {
+      state.authenticated = false;
+      applyGate();
+      throw new Error("auth");
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `${url} ${res.status}`);
+    }
     return res.json();
   }
 
-  async function refresh() {
-    if (!isSubscribed()) return;
-    els.meta.textContent = "جارٍ التحديث…";
+  function applyGate() {
+    document.getElementById("boot").hidden = true;
+    els.gate.hidden = state.authenticated;
+    els.app.hidden = !state.authenticated;
+    if (state.authenticated) refreshAll();
+    else {
+      state.refreshId++; state.loading = false; state.data = null; state.radar = null; state.performance = null; state.alerts = []; state.paper = null; state.paperDay = null; state.forex = null;
+      document.getElementById("refresh-btn").disabled=false;
+      document.getElementById("market-average").textContent="—";
+      document.getElementById("market-bias").textContent="—";
+      document.getElementById("overview-summary").textContent=t("overviewPending");
+      els.meta.textContent="—"; els.alertBadge.textContent="0"; showHealth(null,"pending");
+      els.modal.hidden = true; closeSidebar(); els.assistantLog.textContent = t("emptyAssistant");
+      els.adminJson.textContent = ""; document.getElementById("admin-overview").replaceChildren();
+      [els.dashList, els.dashTable, els.oppList, els.marketsBody, els.heatmap, els.radarTop, els.radarVol, els.radarMovers, els.perfCards, els.alertsList, document.getElementById("perf-rates"), document.getElementById("perf-trades"), document.getElementById("perf-status"), document.getElementById("coverage-line")].forEach(el=>el&&el.replaceChildren());
+      [els.statActive,els.statWait,els.statTop,els.statSource].forEach(el=>el.textContent="—");
+      setPanel("dashboard");
+    }
+  }
+
+  async function checkSession() {
     try {
-      let dash;
-      try {
-        dash = await fetchJson("/api/dashboard");
-      } catch {
-        const [signals, listings] = await Promise.all([
-          fetchJson("/api/signals"),
-          fetchJson("/api/listings").catch(() => ({ listings: [] })),
-        ]);
-        dash = {
-          updatedAt: signals.updatedAt || new Date().toISOString(),
-          signals: signals.signals || signals.strong || [],
-          listings: listings.listings || [],
-          error: signals.error || null,
-        };
-      }
+      const s = await fetchJson("/api/session");
+      state.authenticated = Boolean(s.authenticated);
+    } catch {
+      state.authenticated = false;
+    }
+    applyGate();
+  }
 
-      const raw = Array.isArray(dash.signals)
-        ? dash.signals
-        : Array.isArray(dash.strong)
-          ? dash.strong
-          : Array.isArray(dash.multi)
-            ? dash.multi
-            : [];
-      state.signals = raw.map(normalizeSignal);
-      state.listings = Array.isArray(dash.listings) ? dash.listings : [];
-      state.updatedAt = dash.updatedAt || null;
-      state.error = dash.error || null;
-      renderAll();
-      const when = state.updatedAt
-        ? new Date(state.updatedAt).toLocaleString("ar-AE", { hour12: false })
-        : "الآن";
-      els.meta.textContent = state.error
-        ? `آخر تحديث ${when} · تحذير: ${state.error}`
-        : `آخر تحديث ${when} · تحديث تلقائي كل 5 دقائق`;
+  async function login(password) {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || "login failed");
+    state.authenticated = true;
+    applyGate();
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    state.authenticated = false;
+    applyGate();
+  }
+
+  function filteredOpps() {
+    const list = state.data?.opportunities || state.data?.strong || [];
+    return list.filter((o) => {
+      if (state.query && !String(o.symbol || "").toUpperCase().includes(state.query)) return false;
+      if (state.filter === "all") return true;
+      if (state.filter === "LONG" || state.filter === "SHORT" || state.filter === "WAIT") return o.side === state.filter;
+      if (state.filter === "crypto") return o.market === "crypto";
+      if (state.filter === "high") return o.riskLevel === "high";
+      if (state.filter === "medium") return o.riskLevel === "medium";
+      if (state.filter === "low") return o.riskLevel === "low";
+      return true;
+    });
+  }
+
+  function renderFilters() {
+    const items = [
+      ["all", t("all")],
+      ["LONG", t("filterLong")],
+      ["SHORT", t("filterShort")],
+      ["WAIT", t("filterWait")],
+      ["crypto", t("filterCrypto")],
+      ["low", t("filterLow")],
+      ["medium", t("filterMed")],
+      ["high", t("filterHigh")],
+    ];
+    els.filters.innerHTML = items
+      .map(
+        ([id, label]) =>
+          `<button type="button" class="filter-chip ${state.filter === id ? "active" : ""}" data-filter="${id}" aria-pressed="${state.filter === id}">${label}</button>`
+      )
+      .join("");
+  }
+
+  function grade(o) {
+    if (o.score == null || o.score === "" || !Number.isFinite(Number(o.score))) return null;
+    return Math.round(Number(o.score) * 100);
+  }
+  const gradeLabel = (o) => grade(o) == null ? "—" : String(grade(o)) + "/100";
+  const rr = (v) => v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "—";
+  const riskLabel = (v) => ({high: t("filterHigh"), medium: t("filterMed"), low: t("filterLow")}[v] || "—");
+  function cardHtml(o, idx, full = false) {
+    const score = grade(o), symbol = String(o.symbol || "—"), color = Number(o.change24h) > 0 ? "up" : Number(o.change24h) < 0 ? "down" : "";
+    const levels = [[t("colEntry"),o.entryPrice,""],["TP1",o.takeProfit1,"profit"],["TP2",o.takeProfit2,"profit"],["TP3",o.takeProfit3,"profit"],[t("colStop"),o.stopPrice,"stop"],["R:R",rr(o.riskReward),""]];
+    const levelCells = levels.map(([name,value,cls],i)=>`<div class="level-cell ${cls}"><span>${escapeHtml(name)}</span><div class="level-value">${escapeHtml(i===5?value:fmt(value))}</div></div>`).join("");
+    return `<article class="card">
+      <div class="card-top">
+        <div class="asset-identity"><span class="asset-icon" aria-hidden="true">${escapeHtml(symbol.replace(/USDT$/,"").slice(0,3))}</span><div><h3>${escapeHtml(symbol)}</h3><div class="meta-line">${escapeHtml(o.venue || "—")} · ${escapeHtml(o.tradeType || "—")}</div></div></div>
+        <span class="side ${sideClass(o.side)}">${sideLabel(o.side)}</span>
+      </div>
+      <div class="asset-price"><div><div class="asset-price-label">${t("currentPrice")}</div><div class="price-amount">${fmt(o.currentPrice)}</div></div><span class="change-badge ${color}">${fmtPct(o.change24h)}</span></div>
+      <div class="level-grid">${levelCells}</div>
+      <div class="card-footer">
+      <div class="score-row" title="${t("scoreNote")}"><span>${t("scoreGrade")}</span><strong class="score-value">${gradeLabel(o)}</strong></div>
+      <div class="score-track" role="presentation"><i style="width:${Math.max(0,Math.min(100,score??0))}%"></i></div>
+      <div class="card-actions"><span class="risk-text">${t("risk")}: ${riskLabel(o.riskLevel)}</span><button type="button" class="btn ghost small" data-open="${idx}" data-full="${full}">${t("details")} <span aria-hidden="true">↗</span></button></div>
+      </div>
+    </article>`;
+  }
+
+  function fmtPct(n) {
+    if (n == null || n === "" || !Number.isFinite(Number(n))) return "—";
+    const v = Number(n);
+    return `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
+  }
+
+  function renderLists() {
+    const list = filteredOpps();
+    const all = state.data?.opportunities || state.data?.strong || [];
+    const active = all.filter(o => ["LONG","SHORT"].includes(o.side));
+    const waiting = all.filter(o => o.side === "WAIT");
+    const grades = active.map(grade).filter(v=>v!=null);
+    els.statActive.textContent = state.data ? String(active.length) : "—";
+    els.statWait.textContent = state.data ? String(waiting.length) : "—";
+    els.statTop.textContent = grades.length ? Math.max(...grades) + "/100" : "—";
+    els.statSource.textContent = state.data?.dataHealth?.source || "—";
+    document.getElementById("result-count").textContent = state.data ? (state.lang==="ar" ? `${list.length} من ${all.length} فرصة · ${t("scoreNote")}` : `${list.length} of ${all.length} · ${t("scoreNote")}`) : t("loading");
+
+    if (state.view === "cards") {
+      els.dashList.hidden = false;
+      els.dashTableWrap.hidden = true;
+      els.dashList.innerHTML = list.length ? list.map((o, i) => cardHtml(o, i)).join("") : `<div class="notice">${state.data ? t("emptyOpps") : t("loading")}</div>`;
+    } else {
+      els.dashList.hidden = true;
+      els.dashTableWrap.hidden = false;
+      els.dashTable.innerHTML = list
+        .map(
+          (o, i) => `<tr>
+          <td><strong>${escapeHtml(o.symbol)}</strong></td>
+          <td class="${sideClass(o.side)}">${sideLabel(o.side)}</td>
+          <td class="mono">${fmt(o.entryPrice)}</td>
+          <td class="mono">${fmt(o.takeProfit1)}</td>
+          <td class="mono">${fmt(o.takeProfit2)}</td>
+          <td class="mono">${fmt(o.takeProfit3)}</td>
+          <td class="mono">${fmt(o.stopPrice)}</td>
+          <td class="mono">${rr(o.riskReward)}</td>
+          <td>${gradeLabel(o)}</td>
+          <td><button type="button" class="btn ghost small" data-open="${i}">${t("details")}</button></td>
+        </tr>`
+        )
+        .join("") || `<tr><td colspan="10">${state.data ? t("emptyOpps") : t("loading")}</td></tr>`;
+    }
+    els.oppList.innerHTML = all.map((o,i)=>cardHtml(o,i,true)).join("") || `<div class="notice">${state.data ? t("emptyOpps") : t("loading")}</div>`;
+  }
+
+  function renderMarkets() {
+    const avail = state.data?.marketsAvailability || {};
+    const lines = Object.entries(avail)
+      .map(([k, v]) => `${k}: ${v.available ? "OK" : v.reason || "n/a"}`)
+      .join(" · ");
+    els.marketsAvailability.textContent =
+      state.lang === "ar"
+        ? `الأسواق غير المربوطة لا تُعرض بأسعار وهمية. ${lines}`
+        : `Unwired markets are not shown with fake prices. ${lines}`;
+    const tickers = state.data?.tickers || [];
+    els.marketsBody.innerHTML = tickers
+      .map(
+        (trow) => `<tr>
+        <td><strong>${escapeHtml(trow.symbol)}</strong></td>
+        <td class="mono">${fmt(trow.lastPrice)}</td>
+        <td class="${Number(trow.change24h) >= 0 ? "up" : "down"}">${fmtPct(trow.change24h)}</td>
+        <td class="mono">${fmt(trow.quoteVolume, 2)}</td>
+      </tr>`
+      )
+      .join("") || `<tr><td colspan="4">${t("emptyMarkets")}</td></tr>`;
+  }
+
+  function renderRadar() {
+    const r = state.radar;
+    if (!r) {els.radarBias.textContent=t("loading");return;}
+    const avg = document.getElementById("market-average");
+    avg.textContent = fmtPct(r.avgChange24h);
+    avg.classList.toggle("up", Number(r.avgChange24h)>0);
+    avg.classList.toggle("down", Number(r.avgChange24h)<0);
+    document.getElementById("market-bias").textContent = r.marketBias || "—";
+    document.getElementById("overview-summary").textContent = state.lang==="ar" ? `الفرص النشطة وحالات الانتظار بناءً على آخر بيانات السوق المتاحة.` : "Active signals and waiting states based on the latest available market data.";
+    els.radarBias.textContent =
+      state.lang === "ar"
+        ? `حالة السوق: ${r.marketBias} · متوسط 24س ${fmtPct(r.avgChange24h)} · انتظار ${r.waitingCount}`
+        : `Bias: ${r.marketBias} · avg 24h ${fmtPct(r.avgChange24h)} · waiting ${r.waitingCount}`;
+    els.heatmap.innerHTML = (r.heatmap || [])
+      .map((h) => {
+        const ch = Number(h.change24h) || 0;
+        const bg =
+          ch >= 0
+            ? `rgba(34,197,94,${Math.min(0.75, 0.15 + Math.abs(ch) / 20)})`
+            : `rgba(239,68,68,${Math.min(0.75, 0.15 + Math.abs(ch) / 20)})`;
+        return `<div class="heat-cell" style="background:${bg}">${escapeHtml(String(h.symbol || "").replace("USDT", ""))}<br>${fmtPct(ch)}</div>`;
+      })
+      .join("");
+    const mini = (arr) =>
+      (arr || [])
+        .slice(0, 6)
+        .map((o) => `<div class="radar-mini"><strong>${escapeHtml(o.symbol)}</strong><span class="mono ${Number(o.change24h)>0?"up":Number(o.change24h)<0?"down":""}">${fmtPct(o.change24h)}</span><span class="mono">${fmt(o.currentPrice ?? o.lastPrice)}</span></div>`)
+        .join("") || "—";
+    els.radarTop.innerHTML = mini(r.topOpportunities);
+    els.radarVol.innerHTML = mini(r.unusualVolume);
+    els.radarMovers.innerHTML = mini(r.topMovers);
+  }
+
+  const L = (ar, en) => (state.lang === "ar" ? ar : en);
+  function dubaiTime(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.valueOf())) return "—";
+    return d.toLocaleString(state.lang === "ar" ? "ar-AE" : "en-GB", { timeZone: "Asia/Dubai", dateStyle: "short", timeStyle: "medium" });
+  }
+  function rateText(r) {
+    if (!r || !r.den) return `— (0/0)`;
+    return `${(r.value * 100).toFixed(1)}% (${r.num}/${r.den})`;
+  }
+  function signed(n, digits = 2, suffix = "") {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return "—";
+    return `${v > 0 ? "+" : ""}${v.toFixed(digits)}${suffix}`;
+  }
+  const STATUS_LABEL = {
+    pending: ["بانتظار الدخول", "Pending entry"], open: ["مفتوحة", "Open"], closed: ["مغلقة", "Closed"], expired: ["انتهت دون دخول", "Expired unfilled"],
+  };
+  const OUTCOME_LABEL = { profit: ["ربح", "Profit"], loss: ["خسارة", "Loss"], breakeven: ["تعادل", "Breakeven"], missed: ["فائتة", "Missed"] };
+  const EVENT_LABEL = {
+    fill: ["دخول (محاكاة)", "Fill (simulated)"], tp1: ["الهدف 1", "TP1"], tp2: ["الهدف 2", "TP2"], tp3: ["الهدف 3", "TP3"], sl: ["وقف الخسارة", "Stop loss"],
+    expire: ["انتهاء دون دخول", "Expired"], time_exit: ["خروج بانتهاء الصلاحية", "Time exit"], gap: ["فجوة بيانات", "Data gap"],
+  };
+  const lbl = (map, k) => (map[k] ? L(map[k][0], map[k][1]) : k || "—");
+
+  function renderPerformance() {
+    const p = state.paper;
+    const legacy = state.performance;
+    if (!p) {
+      // Fallback to the backwards-compatible /api/performance summary.
+      if (!legacy) return;
+      els.perfCards.innerHTML = `
+      <article class="stat"><span>${L("إجمالي السجل", "Ledger total")}</span><strong>${escapeHtml(legacy.total ?? "—")}</strong></article>
+      <article class="stat"><span>${L("مفتوحة", "Open")}</span><strong>${escapeHtml(legacy.byOutcome?.open ?? "—")}</strong></article>
+      <article class="stat"><span>${L("رابحة", "Profitable")}</span><strong>${escapeHtml(legacy.byOutcome?.win ?? "—")}</strong></article>
+      <article class="stat"><span>${L("خاسرة", "Losses")}</span><strong>${escapeHtml(legacy.byOutcome?.loss ?? "—")}</strong></article>`;
+      els.perfNote.textContent = L(legacy.note?.ar || "", legacy.note?.en || "");
+      return;
+    }
+    const tr = p.tracking || {};
+    const daySel = document.getElementById("perf-day");
+    const days = [...new Set([p.day, ...(p.availableDays || [])])].sort().reverse();
+    daySel.innerHTML = days.map((d) => `<option value="${escapeHtml(d)}"${d === p.day ? " selected" : ""}>${escapeHtml(d)}</option>`).join("");
+    document.getElementById("perf-activate").hidden = !!tr.activated;
+    const sched = p.scheduler || {};
+    const statusLines = [
+      `<strong>${tr.activated ? L("التتبع مفعّل منذ", "Tracking active since") + " " + escapeHtml(dubaiTime(tr.activatedAt)) + " " + L("(توقيت الإمارات)", "(UAE)") : L("التتبع غير مفعّل بعد في هذه البيئة — لا توجد نتائج.", "Tracking not activated in this environment — no results exist.")}</strong>`,
+      `${L("البيئة", "Environment")}: <span class="mono">${escapeHtml(p.deployContext || p.env)}</span> · ${L("آخر فحص", "Last monitor tick")}: ${escapeHtml(dubaiTime(tr.lastTickAt))} · ${L("الحالة", "Status")}: <span class="mono">${escapeHtml(tr.lastTickStatus || "—")}</span>`,
+      `${L("آخر مسح للإشارات", "Last signal scan")}: ${escapeHtml(dubaiTime(tr.lastScanAt))} · ${L("آخر شمعة سوق مرصودة", "Last market candle observed")}: ${escapeHtml(dubaiTime(tr.lastMarketObservationAt))} · ${L("صفقات حية", "Live trades")}: ${escapeHtml(tr.liveTrades ?? 0)}${tr.staleLiveTrades ? ` · <span class="down">${L("بيانات متأخرة", "stale")}: ${escapeHtml(tr.staleLiveTrades)}</span>` : ""}`,
+      tr.lastTickError ? `<span class="down">${L("خطأ", "Error")}: ${escapeHtml(tr.lastTickError)}</span>` : "",
+      `<span class="muted">${sched.activeHere ? L("المراقبة المجدولة تعمل كل 5 دقائق على النسخة المنشورة.", "Scheduled monitoring runs every 5 minutes on the published deploy.") : L("المراقبة المجدولة لا تعمل على نسخ المعاينة؛ تعمل فقط بعد نشر الإنتاج. استخدم الفحص اليدوي المحدود هنا.", "Scheduled monitoring does not run on previews — only on the published production deploy. Use the bounded manual check here.")}</span>`,
+    ].filter(Boolean);
+    document.getElementById("perf-status").innerHTML = statusLines.map((x) => `<div>${x}</div>`).join("");
+
+    const d = p.daily || {};
+    const c = d.count || {};
+    const pnl = d.pnl || {};
+    const card = (label, value, cls = "") => `<article class="stat"><span>${label}</span><strong class="${cls}">${escapeHtml(value)}</strong></article>`;
+    els.perfCards.innerHTML = [
+      card(L("إشارات مُصدرة", "Signals issued"), c.issued ?? 0),
+      card(L("دخلت", "Entered"), c.entered ?? 0),
+      card(L("بانتظار الدخول", "Pending"), c.pending ?? 0),
+      card(L("انتهت دون دخول", "Expired unfilled"), c.expiredUnfilled ?? 0),
+      card(L("مفتوحة", "Open"), c.open ?? 0),
+      card(L("مغلقة: ربح / خسارة / تعادل", "Closed: profit / loss / BE"), `${c.closedProfit ?? 0} / ${c.closedLoss ?? 0} / ${c.closedBreakeven ?? 0}`),
+      card("TP1 / TP2 / TP3", `${c.tp1 ?? 0} / ${c.tp2 ?? 0} / ${c.tp3 ?? 0}`),
+      card(L("وقف الخسارة", "Stop losses"), c.sl ?? 0),
+    ].join("");
+    const r = d.rates || {};
+    const net = pnl.realizedNetUsd, gross = pnl.realizedGrossUsd, unr = pnl.unrealizedGrossUsd;
+    document.getElementById("perf-rates").innerHTML = [
+      card(L("نسبة ربح المغلقة (التي دخلت فقط)", "Win rate (closed entered only)"), rateText(r.winRateClosed)),
+      card(L("إصابة TP1 / TP2 / TP3 من الداخلة", "TP1 / TP2 / TP3 hit of entered"), `${rateText(r.tp1HitRate)} · ${rateText(r.tp2HitRate)} · ${rateText(r.tp3HitRate)}`),
+      card(L("محقق صافٍ / إجمالي (محاكاة)", "Realized net / gross (sim.)"), `${signed(net, 2, "$")} / ${signed(gross, 2, "$")}`, Number(net) > 0 ? "up" : Number(net) < 0 ? "down" : ""),
+      card(L("غير محقق (مفتوحة)", "Unrealized (open)"), signed(unr, 2, "$"), Number(unr) > 0 ? "up" : Number(unr) < 0 ? "down" : ""),
+    ].join("");
+    const all = p.allTime?.count || {};
+    els.perfNote.textContent = L(
+      `حجم العينة لهذا اليوم: ${c.issued ?? 0} إشارة (منذ التفعيل إجمالاً: ${all.issued ?? 0}). مبالغ بالدولار لكل صفقة بحجم افتراضي ${pnl.notionalPerTradeUsd ?? 1000}$ — محاكاة وليست تنفيذاً حقيقياً. صفقات بترتيب غامض: ${c.ambiguous ?? 0} · بفجوات بيانات: ${c.withDataGaps ?? 0}. الأيام حسب توقيت الإمارات (UTC+4) من طوابع الأحداث على الخادم.`,
+      `Sample size for this day: ${c.issued ?? 0} signals (all-time since activation: ${all.issued ?? 0}). USD amounts assume a standard ${pnl.notionalPerTradeUsd ?? 1000}$ notional per trade — simulation, not real fills. Ambiguous-order trades: ${c.ambiguous ?? 0} · with data gaps: ${c.withDataGaps ?? 0}. Days are UAE time (UTC+4) from server event timestamps.`
+    );
+
+    const trades = p.trades || [];
+    document.getElementById("perf-trades").innerHTML = trades.length
+      ? trades.map((t) => {
+          const evs = (t.events || []).map((e) => `<li><span class="mono">${escapeHtml(dubaiTime(e.at))}</span> · <strong>${escapeHtml(lbl(EVENT_LABEL, e.type))}</strong>${e.price != null ? ` @ <span class="mono">${fmt(e.price)}</span>` : ""}${e.fraction != null && e.type !== "fill" ? ` · ${(e.fraction * 100).toFixed(0)}%` : ""}${e.netPct != null ? ` · ${L("صافي", "net")} <span class="mono">${signed(e.netPct, 3, "%")}</span>` : ""}${e.resolution ? ` · <span class="muted mono">${escapeHtml(e.resolution)}</span>` : ""}${e.type === "gap" && e.detail?.missingMinutes ? ` · ${escapeHtml(e.detail.missingMinutes)} ${L("دقيقة", "min")}` : ""}</li>`).join("");
+          const res = t.status === "open" ? `${L("غير محقق", "unrealized")} ${signed(t.unrealizedGrossPct, 2, "%")}` : `${L("صافي محقق", "net realized")} ${signed(t.realizedNetPct, 2, "%")}`;
+          return `<article class="paper-trade">
+            <header><strong>${escapeHtml(t.symbol)}</strong><span class="side-tag ${sideClass(t.side)}">${escapeHtml(sideLabel(t.side))}</span><span class="status-tag status-${escapeHtml(t.status)}">${escapeHtml(lbl(STATUS_LABEL, t.status))}${t.outcome ? " · " + escapeHtml(lbl(OUTCOME_LABEL, t.outcome)) : ""}</span>${t.ambiguous ? `<span class="status-tag warn">${L("ترتيب غامض", "ambiguous")}</span>` : ""}${t.gapMinutes ? `<span class="status-tag warn">${L("فجوة", "gap")} ${escapeHtml(t.gapMinutes)}m</span>` : ""}${t.isTest ? `<span class="status-tag warn">TEST</span>` : ""}</header>
+            <div class="paper-levels mono"><span>${L("دخول", "Entry")} ${fmt(t.entry)}</span><span>SL ${fmt(t.stop)}</span><span>TP1 ${fmt(t.tp1)}</span><span>TP2 ${fmt(t.tp2)}</span><span>TP3 ${fmt(t.tp3)}</span></div>
+            <div class="meta-line">${L("التفعيل", "Activated")}: ${escapeHtml(dubaiTime(t.activatedAt))} · ${L("الصلاحية حتى", "Expires")}: ${escapeHtml(dubaiTime(t.expiresAt))} · ${escapeHtml(res)}</div>
+            <details><summary>${L("سجل الأحداث", "Event trail")} (${(t.events || []).length})</summary><ul class="event-trail">${evs || `<li class="muted">${L("لا أحداث بعد — لم تصل الأسعار لأي مستوى.", "No events yet — price has not reached any level.")}</li>`}</ul>
+            <p class="muted mono">${escapeHtml(t.source)} · ${escapeHtml(t.marketType)} · ${L("بيانات الإشارة", "signal data")} ${escapeHtml(dubaiTime(t.signalDataAt))} · ${L("مرصود حتى", "observed through")} ${escapeHtml(dubaiTime(t.observedThrough))} · id ${escapeHtml(String(t.signalId))}</p></details>
+          </article>`;
+        }).join("")
+      : `<div class="notice">${tr.activated ? L("لا توجد صفقات تجريبية لهذا اليوم بعد.", "No paper trades for this day yet.") : L("لا توجد بيانات: التتبع لم يُفعَّل. لا تُعبأ نتائج بأثر رجعي.", "No data: tracking not activated. Results are never backfilled.")}</div>`;
+    const as = p.assumptions || {};
+    document.getElementById("perf-assumptions").innerHTML = ["allocation", "entry", "stop", "expiry", "ambiguity", "fees", "short", "dataSource"]
+      .filter((k) => as[k])
+      .map((k) => `<li><strong>${escapeHtml(k)}</strong>: ${escapeHtml(as[k])}</li>`)
+      .join("") + `<li><strong>notional</strong>: ${escapeHtml(as.notionalUsd)} USD · <strong>fee/side</strong>: ${escapeHtml(as.feePctPerSide)}%</li>`;
+  }
+
+  async function loadPaper(day) {
+    if (!state.authenticated) return;
+    const want = day || state.paperDay || "";
+    try {
+      const data = await fetchJson(`/api/paper${want ? `?day=${encodeURIComponent(want)}` : ""}`);
+      if (!state.authenticated) return;
+      state.paper = data;
+      state.paperDay = data.day;
     } catch (err) {
-      els.meta.textContent = `تعذّر التحديث: ${err.message}`;
-      showToast("فشل جلب الإشارات");
+      state.paper = null;
+      document.getElementById("perf-status").innerHTML = `<div class="down">${escapeHtml(L("تعذر تحميل سجل التداول التجريبي: ", "Could not load the paper journal: ") + (err.message || err))}</div>`;
+    }
+    renderPerformance();
+  }
+
+  async function paperAction(kind) {
+    if (state.paperBusy) return;
+    if (kind === "activate" && !confirm(L("بدء التتبع التجريبي الآن؟ وقت البدء يُسجَّل مرة واحدة ولا يتغير، ولا تُضاف نتائج سابقة.", "Start demo tracking now? The start time is recorded once and never moves; nothing is backfilled."))) return;
+    state.paperBusy = true;
+    const btn = document.getElementById(kind === "activate" ? "perf-activate" : "perf-tick");
+    btn.disabled = true;
+    try {
+      const res = await fetchJson(`/api/paper/${kind}`, { method: "POST" });
+      if (kind === "tick") {
+        const cap = res.capture || {}, mon = res.monitor || {};
+        showToast(res.ran ? L(`تم الفحص: إشارات جديدة ${cap.inserted ?? 0} · صفقات متابعة ${mon.live ?? 0} · أحداث ${mon.events ?? 0}`, `Checked: new ${cap.inserted ?? 0} · followed ${mon.live ?? 0} · events ${mon.events ?? 0}`) : L(`لم يُنفَّذ: ${res.reason}`, `Not run: ${res.reason}`));
+      } else showToast(L("بدأ التتبع التجريبي", "Demo tracking started"));
+    } catch (err) {
+      showToast(String(err.message || err));
+    } finally {
+      state.paperBusy = false;
+      btn.disabled = false;
+      loadPaper();
     }
   }
 
-  function renderStats(list) {
-    const top = list[0];
-    els.oppCount.textContent = String(list.length);
-    if (!top) {
-      els.topConfidence.textContent = "—";
-      els.topSymbol.textContent = "لا فرص ضمن الفلتر";
-      els.avgConfidence.textContent = "—";
-      return;
+  async function loadForex() {
+    try {
+      state.forex = await fetchJson("/api/forex");
+    } catch (err) {
+      state.forex = { available: false, reason: { ar: String(err.message || err), en: String(err.message || err) }, setupRequired: { ar: [], en: [] } };
     }
-    els.topConfidence.textContent = fmtConf(top.confidence ?? top.score);
-    els.topSymbol.textContent = `${top.symbol} · ${sideLabel(top.side)} · ${marketLabel(top.market)}`;
-    const avg =
-      list.reduce((a, s) => a + Number(s.confidence ?? s.score ?? 0), 0) / list.length;
-    els.avgConfidence.textContent = fmtConf(avg);
+    renderForex();
+  }
+  function renderForex() {
+    const f = state.forex;
+    if (!f) return;
+    document.getElementById("forex-badge").textContent = f.available ? L("متصل", "Connected") : t("forexOff");
+    document.getElementById("forex-reason").textContent = L(f.reason?.ar || "", f.reason?.en || "");
+    document.getElementById("forex-setup").innerHTML = (L(f.setupRequired?.ar, f.setupRequired?.en) || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
   }
 
-  function renderOppTable(list) {
-    if (!list.length) {
-      els.oppBody.innerHTML = `<tr><td colspan="9" class="empty">لا فرص ضمن الفلتر الحالي</td></tr>`;
-      return;
-    }
-    els.oppBody.innerHTML = list
-      .map(
-        (s, i) => `
-      <tr>
-        <td><strong>${escapeHtml(s.symbol)}</strong></td>
-        <td>${escapeHtml(marketLabel(s.market))}</td>
-        <td>${escapeHtml(typeLabel(s.type))}</td>
-        <td class="${sideClass(s.side)}">${escapeHtml(sideLabel(s.side))}</td>
-        <td class="mono">${fmtPrice(s.entry ?? s.price)}</td>
-        <td class="mono up">${fmtPrice(s.takeProfit ?? s.tp)}</td>
-        <td class="mono down">${fmtPrice(s.stopLoss ?? s.sl)}</td>
-        <td>${fmtConf(s.confidence ?? s.score)}</td>
-        <td><button type="button" class="btn cyan small" data-open="${i}">تفاصيل</button></td>
-      </tr>`
-      )
-      .join("");
+  function renderCoverage() {
+    const el = document.getElementById("coverage-line");
+    const cv = state.data?.coverage;
+    if (!el) return;
+    if (!cv) { el.textContent = ""; return; }
+    const ex = cv.excluded || {};
+    el.textContent = L(
+      `التغطية: حُلّل ${cv.analyzedOk ?? "—"} من ${cv.analyzed ?? "—"} زوجاً (الحد الأعلى ${cv.cap}) من أصل ${cv.eligible ?? "—"} زوجاً مؤهلاً و${cv.exchangeTradingSymbols ?? "—"} زوجاً قيد التداول على Binance Spot · مستبعد: مستقرة/مستقرة ${ex.stableStable ?? 0}، غير اتجاهية ${ex.nonDirectional ?? 0}، مقابل عملة ورقية ${ex.fiatQuoted ?? 0}، سيولة منخفضة ${ex.belowLiquidity ?? 0} · بيانات بيانات الأزواج ${dubaiTime(cv.exchangeInfoFetchedAt)} · أسعار 24س ${dubaiTime(cv.ticker24hFetchedAt)}`,
+      `Coverage: ${cv.analyzedOk ?? "—"} of ${cv.analyzed ?? "—"} pairs analysed (cap ${cv.cap}) out of ${cv.eligible ?? "—"} eligible and ${cv.exchangeTradingSymbols ?? "—"} TRADING Binance spot pairs · excluded: stable/stable ${ex.stableStable ?? 0}, non-directional ${ex.nonDirectional ?? 0}, fiat-quoted ${ex.fiatQuoted ?? 0}, below liquidity ${ex.belowLiquidity ?? 0} · metadata ${dubaiTime(cv.exchangeInfoFetchedAt)} · 24h tickers ${dubaiTime(cv.ticker24hFetchedAt)} (UAE)`
+    );
   }
 
-  function renderMarketTable(list) {
-    if (!list.length) {
-      els.marketBody.innerHTML = `<tr><td colspan="7" class="empty">لا بيانات</td></tr>`;
-      return;
-    }
-    els.marketBody.innerHTML = list
-      .map(
-        (s) => `
-      <tr>
-        <td><strong>${escapeHtml(s.symbol)}</strong></td>
-        <td>${escapeHtml(marketLabel(s.market))}</td>
-        <td class="mono">${fmtPrice(s.entry ?? s.price)}</td>
-        <td class="${Number(s.change24h) >= 0 ? "up" : "down"}">${fmtPct(s.change24h)}</td>
-        <td class="${sideClass(s.side)}">${escapeHtml(sideLabel(s.side))}</td>
-        <td class="mono down">${fmtPrice(s.stopLoss ?? s.sl)}</td>
-        <td class="mono up">${fmtPrice(s.takeProfit ?? s.tp)}</td>
-      </tr>`
-      )
-      .join("");
-  }
-
-  function renderOppCards(list) {
-    if (!list.length) {
-      els.oppCards.innerHTML = `<div class="empty">لا فرص</div>`;
-      return;
-    }
-    els.oppCards.innerHTML = list
-      .map(
-        (s, i) => `
-      <article class="opp-card">
-        <div class="opp-card-top">
-          <div>
-            <h3>${escapeHtml(s.symbol)}</h3>
-            <div class="opp-meta">${escapeHtml(marketLabel(s.market))} · ${escapeHtml(typeLabel(s.type))} · ثقة ${fmtConf(s.confidence ?? s.score)}</div>
-          </div>
-          <span class="${sideClass(s.side)}">${escapeHtml(sideLabel(s.side))}</span>
-        </div>
-        <div class="opp-levels">
-          <div><span>دخول</span>${fmtPrice(s.entry ?? s.price)}</div>
-          <div><span>هدف</span>${fmtPrice(s.takeProfit ?? s.tp)}</div>
-          <div><span>وقف</span>${fmtPrice(s.stopLoss ?? s.sl)}</div>
-        </div>
-        <button type="button" class="btn cyan" data-open="${i}">عرض للتنفيذ اليدوي</button>
-      </article>`
-      )
-      .join("");
-  }
-
-  function renderLive(list) {
-    const top = list.slice(0, 8);
-    if (!top.length) {
-      els.livePrices.innerHTML = `<div class="empty">لا أسعار بعد</div>`;
-      return;
-    }
-    els.livePrices.innerHTML = top
-      .map(
-        (s) => `
-      <div class="live-row">
-        <strong>${escapeHtml(s.symbol)}</strong>
-        <span class="mono">${fmtPrice(s.entry ?? s.price)}</span>
-        <span class="${Number(s.change24h) >= 0 ? "up" : "down"}">${fmtPct(s.change24h)}</span>
-      </div>`
-      )
-      .join("");
-  }
-
-  function renderAlerts(list) {
-    const alerts = list.slice(0, 6).map((s) => ({
-      title: `${s.symbol} · ${sideLabel(s.side)}`,
-      body: `دخول ${fmtPrice(s.entry ?? s.price)} · هدف ${fmtPrice(s.takeProfit ?? s.tp)} · وقف ${fmtPrice(s.stopLoss ?? s.sl)}`,
-      conf: fmtConf(s.confidence ?? s.score),
-    }));
+  function renderAlerts() {
+    const alerts = state.alerts || [];
     els.alertBadge.textContent = String(alerts.length);
-    const html = alerts.length
+    els.alertsList.innerHTML = alerts.length
       ? alerts
           .map(
-            (a) => `
-        <div class="alert-item">
-          <strong>${escapeHtml(a.title)}</strong>
-          <p>${escapeHtml(a.body)}</p>
-          <small>ثقة ${a.conf}</small>
-        </div>`
+            (a) => `<div class="alert-item"><strong>${escapeHtml(a.symbol || a.type)}</strong><div class="meta-line">${escapeHtml(state.lang === "ar" ? a.messageAr || a.type : a.messageEn || a.type)}</div><div class="meta-line">${escapeHtml(a.createdAt || "")}</div></div>`
           )
           .join("")
-      : `<div class="empty">لا تنبيهات</div>`;
-    els.alertsList.innerHTML = html;
-    els.alertsListFull.innerHTML = html;
-  }
-
-  function renderListings() {
-    const groups = state.listings;
-    if (!groups.length) {
-      els.listingsRoot.innerHTML = `<div class="empty glass" style="padding:1rem">لا إطلاقات معروضة حالياً</div>`;
-      return;
-    }
-    const cards = [];
-    for (const group of groups) {
-      const kind = group.kind || group.category || "إطلاق";
-      const title = group.title || "";
-      const items = Array.isArray(group.items) ? group.items : [group];
-      for (const item of items) {
-        cards.push(`
-      <article class="listing-card glass">
-        <span class="listing-tag">${escapeHtml(kind)}</span>
-        <h3>${escapeHtml(item.name || item.title || item.symbol || title || "—")}</h3>
-        <p>${escapeHtml(item.note || item.summary || item.description || title)}</p>
-        <p style="margin-top:.5rem"><small>${escapeHtml(
-          [item.stage, item.window || item.when].filter(Boolean).join(" · ")
-        )}</small></p>
-      </article>`);
-      }
-    }
-    els.listingsRoot.innerHTML = cards.join("") || `<div class="empty">لا إطلاقات</div>`;
-  }
-
-  function renderSources(list) {
-    const top = list[0];
-    if (!top) {
-      els.sourceSample.textContent = "لا عينة بعد — فعّل الاشتراك وانتظر التحديث.";
-      return;
-    }
-    const bits = [];
-    if (top.sources) {
-      for (const [k, v] of Object.entries(top.sources)) {
-        bits.push(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
-      }
-    }
-    if (top.reasons) bits.push(...[].concat(top.reasons));
-    if (top.technical) bits.push(...[].concat(top.technical));
-    els.sourceSample.innerHTML = `<strong>${escapeHtml(top.symbol)}</strong> — ${escapeHtml(
-      bits.slice(0, 8).join(" · ") || "مصادر مدمجة (أخبار / عالمي / شخصي / فني)"
-    )}`;
-  }
-
-  function renderAll() {
-    const list = filteredSignals();
-    renderStats(list);
-    renderOppTable(list);
-    renderMarketTable(list);
-    renderOppCards(list);
-    renderLive(state.signals);
-    renderAlerts(list);
-    renderListings();
-    renderSources(list);
+      : `<div class="notice">${t("noAlerts")}</div>`;
   }
 
   function escapeHtml(s) {
@@ -377,107 +641,277 @@
       .replace(/"/g, "&quot;");
   }
 
+  function drawLevels(signal) {
+    const canvas = els.chart;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--input");
+    ctx.fillRect(0, 0, w, h);
+    const vals = [signal.entryPrice, signal.takeProfit1, signal.takeProfit2, signal.takeProfit3, signal.stopPrice, signal.currentPrice]
+      .filter((v) => v != null)
+      .map(Number).filter(Number.isFinite);
+    if (vals.length < 2) {ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--muted");ctx.font="16px sans-serif";ctx.fillText(state.lang==="ar"?"لا توجد مستويات كافية":"No price levels available",20,100);return;}
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const pad = (max - min) * 0.08 || 1;
+    const yOf = (v) => h - ((v - (min - pad)) / (max - min + 2 * pad)) * (h - 20) - 10;
+    const theme = getComputedStyle(document.documentElement);
+    const levels = [["SL",signal.stopPrice,"--red"],["IN",signal.entryPrice,"--accent"],["TP1",signal.takeProfit1,"--green"],["TP2",signal.takeProfit2,"--green"],["TP3",signal.takeProfit3,"--green"],["NOW",signal.currentPrice,"--muted"]].filter(([,v])=>v!=null && Number.isFinite(Number(v))).sort((a,b)=>Number(b[1])-Number(a[1]));
+    const labelX=24, lineX=210, plotEnd=w-24;
+    levels.forEach(([label,v,css],i)=>{
+      const rowY=22+i*(h-44)/Math.max(1,levels.length-1);
+      const y=yOf(Number(v)); const color=theme.getPropertyValue(css).trim();
+      ctx.strokeStyle=color;ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(lineX,rowY);ctx.lineTo(lineX+45,y);ctx.lineTo(plotEnd,y);ctx.stroke();ctx.globalAlpha=1;
+      ctx.fillStyle=color;ctx.font="14px JetBrains Mono, monospace";ctx.fillText(label+"  "+fmt(v),labelX,rowY+4);
+    });
+  }
+
+  let modalOpener = null;
+  function closeModal(){els.modal.hidden=true;modalOpener?.focus();}
   function openModal(signal) {
     if (!signal) return;
     els.modalTitle.textContent = `${signal.symbol} · ${sideLabel(signal.side)}`;
+    drawLevels(signal);
+    const reasons = (signal.reasons || []).map((r) => (state.lang === "ar" ? r.ar : r.en)).join(" · ");
+    const fails = (signal.failFactors || []).map((r) => (state.lang === "ar" ? r.ar : r.en)).join(" · ");
     const rows = [
-      ["السوق", marketLabel(signal.market)],
-      ["النوع", typeLabel(signal.type)],
-      ["الاتجاه", sideLabel(signal.side)],
-      ["سعر الدخول", fmtPrice(signal.entry ?? signal.price)],
-      ["الهدف", fmtPrice(signal.takeProfit ?? signal.tp)],
-      ["وقف الخسارة", fmtPrice(signal.stopLoss ?? signal.sl)],
-      ["الثقة", fmtConf(signal.confidence ?? signal.score)],
-      ["تغيّر 24س", fmtPct(signal.change24h)],
+      [t("colEntry"), `${fmt(signal.entryZone?.low)} – ${fmt(signal.entryZone?.high)}`],
+      ["TP1 / TP2 / TP3", `${fmt(signal.takeProfit1)} / ${fmt(signal.takeProfit2)} / ${fmt(signal.takeProfit3)}`],
+      [t("colStop"), fmt(signal.stopPrice)],
+      [t("colRR"), rr(signal.riskReward)],
+      [t("colScore"), `${gradeLabel(signal)}`],
+      [state.lang === "ar" ? "معايرة احتمالية؟" : "Calibrated probability?", signal.scoreIsCalibratedProbability ? (state.lang==="ar"?"نعم":"Yes") : (state.lang==="ar"?"لا":"No")],
+      [state.lang === "ar" ? "صدرت" : "Issued", signal.issuedAt || "—"],
+      [state.lang === "ar" ? "تنتهي" : "Expires", signal.expiresAt || "—"],
+      [state.lang === "ar" ? "المصدر" : "Source", `${signal.dataSource || ""} @ ${signal.dataUpdatedAt || ""}`],
     ];
     els.modalBody.innerHTML =
-      rows
-        .map(
-          ([k, v]) =>
-            `<div class="modal-row"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`
-        )
-        .join("") +
-      `<p class="modal-sources">نفّذ يدوياً على أي وسيط تختار. هذه إشارة تحليلية فقط وليست أمراً تنفيذياً.</p>`;
-    els.tradeModal.hidden = false;
-  }
-
-  function closeModal() {
-    els.tradeModal.hidden = true;
+      rows.map(([k, v]) => `<div class="modal-row"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong></div>`).join("") +
+      `<p class="meta-line"><strong>${state.lang === "ar" ? "الأسباب" : "Reasons"}:</strong> ${escapeHtml(reasons || "—")}</p>` +
+      `<p class="meta-line"><strong>${state.lang === "ar" ? "عوامل الفشل" : "Fail factors"}:</strong> ${escapeHtml(fails || "—")}</p>` +
+      `<p class="meta-line">${escapeHtml(state.lang === "ar" ? signal.strengthMethod?.ar : signal.strengthMethod?.en || "")}</p>`;
+    modalOpener=document.activeElement;
+    els.modal.hidden = false;
+    document.getElementById("modal-close").focus();
   }
 
   function setPanel(name) {
-    document.querySelectorAll(".nav-item").forEach((btn) => {
+    state.panel = name;
+    document.querySelectorAll(".nav-item, .bottom-nav button").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.panel === name);
+      if(btn.dataset.panel===name) btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     });
     document.querySelectorAll("[data-panel-view]").forEach((panel) => {
       panel.classList.toggle("active", panel.dataset.panelView === name);
     });
+    els.pageTitle.textContent = t(
+      {
+        dashboard: "navDashboard",
+        opportunities: "navOpps",
+        radar: "navRadar",
+        markets: "navMarkets",
+        forex: "navForex",
+        performance: "navPerf",
+        alerts: "navAlerts",
+        assistant: "navAssistant",
+        admin: "navAdmin",
+        settings: "navSettings",
+      }[name] || "navDashboard"
+    );
     closeSidebar();
+    if (name === "admin" && state.authenticated) loadAdmin();
+    if (name === "performance" && state.authenticated) loadPaper();
+    if (name === "forex" && state.authenticated) loadForex();
+    if (name === "assistant") els.assistantInput?.focus();
   }
 
   function openSidebar() {
     els.sidebar.classList.add("open");
+    document.getElementById("menu-toggle").setAttribute("aria-expanded","true");
     els.backdrop.hidden = false;
   }
-
   function closeSidebar() {
     els.sidebar.classList.remove("open");
+    document.getElementById("menu-toggle").setAttribute("aria-expanded","false");
     els.backdrop.hidden = true;
   }
 
-  document.getElementById("subscribe-btn")?.addEventListener("click", () => {
-    setSubscribed(true);
-    showToast("تم تفعيل الاشتراك التجريبي");
+  function showHealth(health, status) {
+    const source = health?.source || "—", lag = health?.lagMs;
+    els.dataPill.textContent = source + (lag!=null && Number.isFinite(Number(lag)) ? " · "+lag+" ms" : "");
+    els.dataPill.dataset.health = status;
+    document.getElementById("status-indicator").dataset.health = status;
+    document.getElementById("status-text").textContent = t(status==="ok"?"sourceLive":status==="warn"?"sourceWarn":"connecting");
+  }
+  async function refreshAll() {
+    if (!state.authenticated || state.loading) return;
+    state.loading = true;
+    const requestId = ++state.refreshId;
+    const refreshButton = document.getElementById("refresh-btn");
+    refreshButton.disabled=true;
+    els.meta.textContent = state.lang === "ar" ? "جارٍ التحديث…" : "Refreshing…";
+    if (!state.data) {renderFilters();renderLists();showHealth(null,"pending");}
+    try {
+      const results = await Promise.allSettled([
+        fetchJson("/api/dashboard"),fetchJson("/api/radar"),fetchJson("/api/performance"),fetchJson("/api/alerts")
+      ]);
+      if (requestId!==state.refreshId || !state.authenticated) return;
+      const [dash,radar,perf,alerts] = results.map(r=>r.status==="fulfilled"?r.value:null);
+      if(dash)state.data=dash;
+      if(radar)state.radar=radar;
+      if(perf)state.performance=perf;
+      if(alerts)state.alerts=alerts.alerts||[];
+      renderFilters();renderLists();renderMarkets();renderRadar();renderPerformance();renderAlerts();renderCoverage();
+      if(state.panel==="performance")loadPaper();
+      const health = state.data?.dataHealth || {};
+      const partialFailure=results.some(r=>r.status==="rejected");
+      const status=partialFailure||health.warning||health.ok===false||!dash?"warn":health.ok===true?"ok":"pending";
+      showHealth(health,status);
+      const stamp=state.data?.updatedAt;
+      const date=new Date(stamp);
+      const formatted=stamp&&!Number.isNaN(date.valueOf())?date.toLocaleString(state.lang==="ar"?"ar-AE":"en-GB",{dateStyle:"medium",timeStyle:"short"}):stamp||"—";
+      els.meta.textContent = `${state.lang==="ar"?"آخر تحديث":"Updated"}: ${formatted}${partialFailure?" · "+t("refreshFailed"):""}`;
+      if(!dash&&!state.data){els.dashList.innerHTML=`<div class="notice">${t("refreshFailed")}</div>`;els.oppList.innerHTML=els.dashList.innerHTML;}
+      if(partialFailure||health.warning)showToast(health.warning||t("refreshFailed"));
+    } catch(err) {
+      if(requestId===state.refreshId&&state.authenticated){showHealth(state.data?.dataHealth,"warn");els.meta.textContent=t("refreshFailed");showToast(t("refreshFailed"));}
+    } finally {
+      if(requestId===state.refreshId){state.loading=false;refreshButton.disabled=false;}
+    }
+  }
+
+  async function loadAdmin() {
+    try {
+      const data = await fetchJson("/api/admin/overview");
+      if(!state.authenticated)return;
+      els.adminJson.textContent = JSON.stringify(data, null, 2);
+      const fields=Object.entries(data||{}).filter(([,v])=>typeof v==="number"||typeof v==="boolean"||typeof v==="string");
+      document.getElementById("admin-overview").innerHTML=fields.map(([key,value])=>`<article class="stat"><span>${escapeHtml(key)}</span><strong>${escapeHtml(value)}</strong></article>`).join("");
+    } catch (err) {
+      els.adminJson.textContent = String(err.message || err);
+    }
+  }
+
+  // events
+  els.loginForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    els.loginError.hidden = true;
+    const submit=els.loginForm.querySelector("button[type=submit]");submit.disabled=true;
+    try {
+      await login(els.passwordInput.value || "");
+      els.passwordInput.value = "";
+      showToast(state.lang === "ar" ? "تم الدخول" : "Signed in");
+    } catch (err) {
+      els.loginError.textContent = err.message;
+      els.loginError.hidden = false;
+    } finally {submit.disabled=false;}
   });
 
-  document.getElementById("logout-btn")?.addEventListener("click", () => {
-    setSubscribed(false);
-    showToast("أُلغي التفعيل التجريبي");
-  });
-
-  document.getElementById("refresh-btn")?.addEventListener("click", () => refresh());
+  document.getElementById("logout-btn")?.addEventListener("click", () => logout());
+  document.getElementById("perf-reload")?.addEventListener("click", () => loadPaper());
+  document.getElementById("perf-tick")?.addEventListener("click", () => paperAction("tick"));
+  document.getElementById("perf-activate")?.addEventListener("click", () => paperAction("activate"));
+  document.getElementById("perf-day")?.addEventListener("change", (e) => { state.paperDay = e.target.value; loadPaper(e.target.value); });
+  document.getElementById("refresh-btn")?.addEventListener("click", () => refreshAll());
   document.getElementById("menu-toggle")?.addEventListener("click", openSidebar);
   els.backdrop?.addEventListener("click", closeSidebar);
   document.getElementById("modal-close")?.addEventListener("click", closeModal);
-  els.tradeModal?.addEventListener("click", (e) => {
-    if (e.target === els.tradeModal) closeModal();
+  els.modal?.addEventListener("click", (e) => {
+    if (e.target === els.modal) closeModal();
   });
 
-  document.getElementById("ai-ask-btn")?.addEventListener("click", () => {
-    const top = filteredSignals()[0] || state.signals[0];
-    if (!top) {
-      showToast("لا صفقة قوية حالياً");
-      return;
-    }
-    showToast(
-      `أقوى الآن: ${top.symbol} ${sideLabel(top.side)} · دخول ${fmtPrice(top.entry ?? top.price)} · ثقة ${fmtConf(top.confidence ?? top.score)}`
-    );
-    openModal(top);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){if(!els.modal.hidden)closeModal();else closeSidebar();}
+    if(e.key==="Tab"&&!els.modal.hidden){e.preventDefault();document.getElementById("modal-close").focus();}
+  });
+  document.getElementById("symbol-search").addEventListener("input",e=>{state.query=e.target.value.trim().toUpperCase();renderLists();});
+  document.getElementById("theme-toggle")?.addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("stmr_theme", state.theme);
+    applyTheme();
+  });
+  document.getElementById("lang-toggle")?.addEventListener("click", () => {
+    state.lang = state.lang === "ar" ? "en" : "ar";
+    localStorage.setItem("stmr_lang", state.lang);
+    applyI18n();
+    renderFilters();
+    renderLists();
+    renderMarkets();
+    renderRadar();
+    renderPerformance();
+    renderAlerts();
+    renderCoverage();
+    renderForex();
+    setPanel(state.panel);
+    const health=els.dataPill.dataset.health||"pending";showHealth(state.data?.dataHealth,health);
+  });
+  document.getElementById("view-cards")?.addEventListener("click", () => {
+    state.view = "cards";
+    localStorage.setItem("stmr_view", "cards");
+    document.getElementById("view-cards").classList.add("active");
+    document.getElementById("view-table").classList.remove("active");
+    document.getElementById("view-cards").setAttribute("aria-pressed","true");document.getElementById("view-table").setAttribute("aria-pressed","false");
+    renderLists();
+  });
+  document.getElementById("view-table")?.addEventListener("click", () => {
+    state.view = "table";
+    localStorage.setItem("stmr_view", "table");
+    document.getElementById("view-table").classList.add("active");
+    document.getElementById("view-cards").classList.remove("active");
+    document.getElementById("view-table").setAttribute("aria-pressed","true");document.getElementById("view-cards").setAttribute("aria-pressed","false");
+    renderLists();
   });
 
-  document.querySelectorAll(".nav-item").forEach((btn) => {
+  document.querySelectorAll(".nav-item, .bottom-nav button").forEach((btn) => {
     btn.addEventListener("click", () => setPanel(btn.dataset.panel));
   });
 
-  document.querySelectorAll(".chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
-      chip.classList.add("active");
-      state.filter = chip.dataset.filter || "all";
-      renderAll();
-    });
-  });
-
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-open]");
-    if (!btn) return;
-    const idx = Number(btn.dataset.open);
-    const list = filteredSignals();
-    openModal(list[idx]);
+    const chip = e.target.closest("[data-filter]");
+    if (chip) {
+      state.filter = chip.dataset.filter;
+      renderFilters();
+      renderLists();
+      return;
+    }
+    const open = e.target.closest("[data-open]");
+    if (open) openModal((open.dataset.full==="true"?(state.data?.opportunities||state.data?.strong||[]):filteredOpps())[Number(open.dataset.open)]);
   });
 
-  applyGate();
+  els.assistantForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = els.assistantInput.value.trim();
+    if (!q) return;
+    if(!els.assistantLog.querySelector(".bubble")) els.assistantLog.textContent="";
+    els.assistantLog.innerHTML += `<div class="bubble user">${escapeHtml(q)}</div>`;
+    els.assistantInput.value = "";
+    const submit=els.assistantForm.querySelector("button[type=submit]");submit.disabled=true;
+    try {
+      const res = await fetchJson("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, lang: state.lang }),
+      });
+      if(!state.authenticated)return;
+      els.assistantLog.innerHTML += `<div class="bubble bot">${escapeHtml(res.answer || "—")}</div>`;
+      els.assistantLog.scrollTop = els.assistantLog.scrollHeight;
+    } catch (err) {
+      if(state.authenticated)els.assistantLog.innerHTML += `<div class="bubble bot">${escapeHtml(err.message)}</div>`;
+    }finally {submit.disabled=false;}
+  });
+
+  applyTheme();
+  applyI18n();
+  if (state.view === "table") {
+    document.getElementById("view-table")?.classList.add("active");
+    document.getElementById("view-cards")?.classList.remove("active");
+  }
+  document.getElementById("view-cards").setAttribute("aria-pressed",String(state.view==="cards"));
+  document.getElementById("view-table").setAttribute("aria-pressed",String(state.view==="table"));
+  checkSession();
   setInterval(() => {
-    if (isSubscribed()) refresh();
+    if (state.authenticated) refreshAll();
   }, REFRESH_MS);
 })();

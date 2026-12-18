@@ -1,0 +1,191 @@
+"use strict";
+
+/**
+ * Market scan shared by the API function and the scheduled paper monitor.
+ *
+ * The analysis itself is UNCHANGED: analyze.js `analyzeSymbol` on Binance spot 15m + 1h candles
+ * (80 each). What changed is the candidate universe: instead of "top 12 symbols ending in USDT"
+ * (which let stablecoin pairs such as USDCUSDT/FDUSDUSDT through as WAIT cards), candidates now
+ * come from real exchange metadata (baseAsset/quoteAsset) via universe.js, with stable/stable and
+ * other non-directional pairs removed BEFORE analysis, ranking and signal generation.
+ */
+
+const binance = require("./binance");
+const { analyzeSymbol, buildRadar } = require("./analyze");
+const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
+const { isExcludedRow } = require("./stablecoins");
+
+const CACHE_SCHEMA_VERSION = 2;
+const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
+const SCAN_TIME_BUDGET_MS = 12_000;
+const KLINE_CONCURRENCY = 10;
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/**
+ * Exchange metadata with a cache (Blobs). Returns { symbols, fetchedAt, fromCache }.
+ * cacheIO: { get(): Promise<obj|null>, set(obj): Promise<void> }
+ */
+async function getExchangeSymbols(cacheIO, now = Date.now()) {
+  let cached = null;
+  try {
+    cached = cacheIO ? await cacheIO.get() : null;
+  } catch {
+    cached = null;
+  }
+  if (cached?.fetchedAt && now - cached.fetchedAt < EXCHANGE_INFO_TTL_MS && cached.symbols?.length) {
+    return { ...cached, fromCache: true };
+  }
+  try {
+    const info = await binance.exchangeInfoTrading();
+    const fresh = { symbols: info.symbols, fetchedAt: now, serverTime: info.serverTime };
+    if (cacheIO) {
+      try {
+        await cacheIO.set(fresh);
+      } catch {}
+    }
+    return { ...fresh, fromCache: false };
+  } catch (err) {
+    if (cached?.symbols?.length) return { ...cached, fromCache: true, staleError: String(err.message || err) };
+    throw err;
+  }
+}
+
+async function runScan({ exchangeCache, options = {} } = {}) {
+  const started = Date.now();
+  const [exInfo, rawTickers] = await Promise.all([getExchangeSymbols(exchangeCache, started), binance.ticker24h()]);
+  const tickersFetchedAt = Date.now();
+  const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options });
+
+  const tfs = ["15m", "1h"];
+  const deadline = started + (options.timeBudgetMs || SCAN_TIME_BUDGET_MS);
+  let skippedForTime = 0;
+  const errors = [];
+  const results = await mapLimit(universe.selected, KLINE_CONCURRENCY, async (c) => {
+    if (Date.now() > deadline) {
+      skippedForTime++;
+      return null;
+    }
+    try {
+      const candlesByTf = {};
+      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = await binance.klines(c.symbol, tf, 80))));
+      const fetchedAt = new Date().toISOString();
+      const last15 = candlesByTf["15m"]?.[candlesByTf["15m"].length - 1];
+      const signal = analyzeSymbol({
+        symbol: c.symbol,
+        candlesByTf,
+        meta: {
+          change24h: c.change24h,
+          volume24h: c.quoteVolume,
+          tradeType: "spot",
+          dataUpdatedAt: fetchedAt,
+        },
+      });
+      if (!signal) return null;
+      return {
+        ...signal,
+        // analyze.js derives `name` by stripping "USDT"; use the exchange's own baseAsset instead.
+        name: c.baseAsset,
+        baseAsset: c.baseAsset,
+        quoteAsset: c.quoteAsset,
+        usdVolume24h: c.usdVolume24h,
+        marketDataAt: {
+          klinesFetchedAt: fetchedAt,
+          last15mOpenTime: last15 ? new Date(last15.openTime).toISOString() : null,
+          last15mCloseTime: last15 ? new Date(last15.closeTime).toISOString() : null,
+          last15mIsClosed: last15 ? last15.closeTime < Date.parse(fetchedAt) : null,
+          ticker24hFetchedAt: new Date(tickersFetchedAt).toISOString(),
+        },
+      };
+    } catch (err) {
+      if (errors.length < 10) errors.push(`${c.symbol}: ${String(err.message || err).slice(0, 160)}`);
+      return null;
+    }
+  });
+  const opportunities = results.filter(Boolean).filter((o) => !isExcludedRow(o));
+
+  opportunities.sort((a, b) => {
+    const rank = (s) => (s.side === "WAIT" ? 0 : 1) * 10 + (s.score || 0);
+    return rank(b) - rank(a);
+  });
+
+  const active = opportunities.filter((o) => o.side === "LONG" || o.side === "SHORT");
+  const waiting = opportunities.filter((o) => o.side === "WAIT");
+
+  // Market table / heatmap: the eligible universe (already excludes stable/stable etc.), by liquidity.
+  const tickers = universe.selected.map((c) => ({
+    symbol: c.symbol,
+    baseAsset: c.baseAsset,
+    quoteAsset: c.quoteAsset,
+    lastPrice: c.lastPrice,
+    change24h: c.change24h,
+    quoteVolume: c.quoteVolume,
+    usdVolume24h: c.usdVolume24h,
+  }));
+  const radar = buildRadar(opportunities, tickers);
+
+  const finishedAt = Date.now();
+  const coverage = {
+    ...universe.coverage,
+    analyzedOk: opportunities.length,
+    analysisFailed: errors.length,
+    skippedForTimeBudget: skippedForTime,
+    exchangeInfoFetchedAt: new Date(exInfo.fetchedAt).toISOString(),
+    exchangeInfoFromCache: !!exInfo.fromCache,
+    ticker24hFetchedAt: new Date(tickersFetchedAt).toISOString(),
+    timeframes: tfs,
+    candlesPerTimeframe: 80,
+    source: "binance-data-api (data-api.binance.vision, Binance spot public market data)",
+    note: {
+      ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول على Binance Spot). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
+      en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING Binance spot pairs). Stable/stable pairs are excluded before analysis.`,
+    },
+  };
+
+  return {
+    schemaVersion: CACHE_SCHEMA_VERSION,
+    updatedAt: new Date(finishedAt).toISOString(),
+    opportunities,
+    active,
+    waiting,
+    strong: active.slice(0, 12),
+    tickers,
+    radar,
+    coverage,
+    scanErrors: errors,
+    usage: { ...binance.usage },
+    lagMs: finishedAt - started,
+  };
+}
+
+/** Defensive filter for ANY cached payload (old schema included): drops stable/stable & co. */
+function sanitizeCache(cache) {
+  if (!cache || typeof cache !== "object") return cache;
+  const keep = (arr) => (Array.isArray(arr) ? arr.filter((r) => !isExcludedRow(r)) : arr);
+  const out = { ...cache };
+  for (const k of ["opportunities", "active", "waiting", "strong", "tickers"]) out[k] = keep(cache[k]);
+  if (cache.radar && typeof cache.radar === "object") {
+    const r = { ...cache.radar };
+    for (const k of ["topOpportunities", "unusualVolume", "breakouts", "topMovers", "heatmap"]) r[k] = keep(r[k]);
+    if (Array.isArray(out.waiting)) r.waitingCount = out.waiting.length;
+    out.radar = r;
+  }
+  const removed =
+    (cache.opportunities?.length || 0) - (out.opportunities?.length || 0) +
+    (cache.tickers?.length || 0) - (out.tickers?.length || 0);
+  if (removed > 0) out.sanitizedRemoved = removed;
+  return out;
+}
+
+module.exports = { runScan, sanitizeCache, getExchangeSymbols, CACHE_SCHEMA_VERSION, UNIVERSE_DEFAULTS, mapLimit };
