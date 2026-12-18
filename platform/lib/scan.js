@@ -15,7 +15,7 @@ const { analyzeSymbol, buildRadar } = require("./analyze");
 const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
 const { isExcludedRow } = require("./stablecoins");
 
-const CACHE_SCHEMA_VERSION = 3;
+const CACHE_SCHEMA_VERSION = 4;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -74,7 +74,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
     try { for (const row of await provider.premiumIndex()) premiums.set(row.symbol, row); }
     catch (err) { fundingError = String(err.message || err); }
   }
-  const tfs = ["15m", "1h"];
+  const tfs = ["15m", "1h", "4h"];
   const deadline = started + (options.timeBudgetMs || SCAN_TIME_BUDGET_MS);
   let skippedForTime = 0;
   const errors = [];
@@ -84,8 +84,10 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       return null;
     }
     try {
+      if (!Number.isFinite(Number(c.tickerCloseTime)) || c.tickerCloseTime == null ||
+          Math.abs(Date.now()-Number(c.tickerCloseTime))>120000) throw Error('Stale ticker price');
       const candlesByTf = {};
-      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = (await provider.klines(c.symbol, tf, 80)).filter(b => b.closeTime < Date.now()))));
+      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = require("./candleValidation").validateCandles(await provider.klines(c.symbol, tf, 80), tf))));
       const fetchedAt = new Date().toISOString();
       const last15 = candlesByTf["15m"]?.[candlesByTf["15m"].length - 1];
       const premium = premiums.get(c.symbol);
@@ -104,6 +106,10 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       if (!signal) return null;
       return {
         ...signal,
+        currentPrice: c.lastPrice,
+        currentPriceAt: c.tickerCloseTime ? new Date(Number(c.tickerCloseTime)).toISOString() : null,
+        signalPrice: signal.entryPrice,
+        signalCandleAt: last15 ? new Date(last15.closeTime).toISOString() : null,
         product: market === "futures" ? "USD-M perpetual" : "cash spot",
         funding: market === "futures" ? {available: !!fundingValid, lastFundingRate: fundingValid ? Number(premium.lastFundingRate) : null, observedAt: fundingValid ? new Date(Number(premium.time)).toISOString() : null, nextFundingTime: fundingValid && Number(premium.nextFundingTime)>0 ? new Date(Number(premium.nextFundingTime)).toISOString() : null, source: "fapi.binance.com/fapi/v1/premiumIndex", note: "Latest reported funding rate; future settlement is not guaranteed. Funding is not included in demo P&L."} : null,
         // analyze.js derives `name` by stripping "USDT"; use the exchange's own baseAsset instead.
@@ -127,7 +133,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
   const opportunities = results.filter(Boolean).filter((o) => !isExcludedRow(o));
 
   opportunities.sort((a, b) => {
-    const rank = (s) => (s.side === "WAIT" ? 0 : 1) * 10 + (s.score || 0);
+    const rank = (s) => (["LONG","SHORT"].includes(s.side) ? 1 : 0) * 10 + (s.score || 0);
     return rank(b) - rank(a);
   });
 

@@ -92,10 +92,10 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     }
   }
 
-  if (r >= 48 && r <= 68) {
+  if (r > 52 && r <= 68) {
     longScore += 0.14;
     reasons.push({ ar: `RSI ضمن زخم صاعد معتدل (${r.toFixed(1)})`, en: `RSI moderate bullish (${r.toFixed(1)})` });
-  } else if (r >= 32 && r <= 52) {
+  } else if (r >= 32 && r < 48) {
     shortScore += 0.14;
     reasons.push({ ar: `RSI ضمن زخم هابط معتدل (${r.toFixed(1)})`, en: `RSI moderate bearish (${r.toFixed(1)})` });
   } else if (r > 72) {
@@ -133,10 +133,10 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   if (vw != null) {
     if (price >= vw) {
       longScore += 0.06;
-      reasons.push({ ar: "السعر فوق VWAP الجلسة", en: "Price above session VWAP" });
+      reasons.push({ ar: "السعر فوق VWAP نافذة التحليل", en: "Price above window VWAP" });
     } else {
       shortScore += 0.06;
-      reasons.push({ ar: "السعر تحت VWAP الجلسة", en: "Price below session VWAP" });
+      reasons.push({ ar: "السعر تحت VWAP نافذة التحليل", en: "Price below window VWAP" });
     }
   }
 
@@ -198,6 +198,13 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   if (side === "LONG" && htfBias === "SHORT") side = "WAIT";
   if (side === "SHORT" && htfBias === "LONG") side = "WAIT";
 
+  const higher = candlesByTf["4h"];
+  if (higher?.length >= 50) {
+    const hc = higher.map(b=>b.close), hf=lastNum(ema(hc,9)), hs=lastNum(ema(hc,21));
+    if ((side==="LONG" && hf<hs) || (side==="SHORT" && hf>hs)) {
+      side="WAIT"; failFactors.push({ar:"تعارض مع اتجاه 4 ساعات",en:"Conflicts with 4h trend"});
+    }
+  }
   // Cash spot cannot open a short position: retain bearish analysis as AVOID.
   if (side === "SHORT" && meta.tradeType !== "futures") side = "AVOID";
   const stopDist = a * 1.6;
@@ -225,9 +232,8 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
 
   const cancelConditions = [
-    { ar: "إغلاق دون/فوق وقف الخسارة", en: "Close beyond stop loss" },
+    { ar: "لمس وقف الخسارة", en: "Touch stop loss" },
     { ar: "انتهاء صلاحية الإشارة (4 ساعات)", en: "Signal expiry (4 hours)" },
-    { ar: "انعكاس واضح على الإطار الساعة ضد الاتجاه", en: "Clear 1h reversal against bias" },
   ];
 
   const strengthMethod = {
@@ -236,7 +242,9 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   };
 
   return {
-    id: `${meta.tradeType || "spot"}:${symbol}:${issuedAt}`,
+    strategyVersion: "v2",
+    scoreMaximum: meta.tradeType === "futures" ? 89 : 86,
+    id: `v2:${meta.tradeType || "spot"}:${symbol}:${issuedAt}`,
     symbol,
     name: symbol.replace("USDT", "").replace("BUSD", ""),
     venue: "Binance",

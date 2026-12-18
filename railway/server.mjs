@@ -33,11 +33,9 @@ if(process.env.PAPER_MONITOR_ENABLED==='true'){
  const {runTick}=await import('../platform/lib/paperTracker.js');
  const runtimes=['spot','futures'].map(market=>createRuntime(process.env.CONTEXT,{getStore,getDatabase,market}));
  const tick=async()=>{if(busy)return;busy=true;try{
-  // Sequential bounded markets: no simultaneous bursts, independent leases and journals.
-  for(const rt of runtimes){try{
-   const result=await runTick({store:rt.getPaperStore(),env:rt.paperEnv,market:rt.market,getSignals:()=>rt.getFreshCache(),fetch1m:rt.fetch1m,fetch1s:rt.fetch1s,owner:'railway-'+process.pid+'-'+rt.market});
-   console.log('Demo monitor',rt.market,result.status||result.reason);
-  }catch(e){console.error('Monitor failed',rt.market,e.code||e.name);}}
+  const {runExperimentCycle}=await import('../platform/lib/experiment.js');
+  console.log('Demo v2 cycle',JSON.stringify(await runExperimentCycle({runtimes})));
+
  }finally{busy=false;}};
  timer=setInterval(tick,300000);
 }

@@ -42,14 +42,14 @@ function rsi(closes, period = 14) {
   }
   avgGain /= period;
   avgLoss /= period;
-  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  out[period] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
   for (let i = period + 1; i < closes.length; i++) {
     const diff = closes[i] - closes[i - 1];
     const gain = diff > 0 ? diff : 0;
     const loss = diff < 0 ? -diff : 0;
     avgGain = (avgGain * (period - 1) + gain) / period;
     avgLoss = (avgLoss * (period - 1) + loss) / period;
-    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    out[i] = avgLoss === 0 ? (avgGain === 0 ? 50 : 100) : 100 - 100 / (1 + avgGain / avgLoss);
   }
   return out;
 }
@@ -145,10 +145,10 @@ function candlePatterns(candles) {
   const body = (x) => Math.abs(x.close - x.open);
   const bull = (x) => x.close > x.open;
   const bear = (x) => x.close < x.open;
-  if (bear(b) && bull(c) && c.close >= (b.open + b.close) / 2 && c.open <= b.close) {
+  if (bear(b) && bull(c) && c.close >= b.open && c.open <= b.close) {
     patterns.push("bullish_engulfing");
   }
-  if (bull(b) && bear(c) && c.close <= (b.open + b.close) / 2 && c.open >= b.close) {
+  if (bull(b) && bear(c) && c.close <= b.open && c.open >= b.close) {
     patterns.push("bearish_engulfing");
   }
   if (body(c) / Math.max(c.high - c.low, 1e-12) < 0.15) patterns.push("doji");

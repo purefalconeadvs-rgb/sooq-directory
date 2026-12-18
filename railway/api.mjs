@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
 const { analyzeSymbol, buildRadar } = require("../platform/lib/analyze.js");
 const binance = require("../platform/lib/binance.js");
+const { namespace: experimentNamespace } = require("../platform/lib/experiment.js");
 const { marketName } = require("../platform/lib/market.js");
 const { createRuntime } = require("../platform/lib/runtime.js");
 const { runTick, buildReport, dubaiDay } = require("../platform/lib/paperTracker.js");
@@ -200,7 +201,7 @@ export default async (request, context) => {
       const store = rt.getPaperStore();
       if (!store) return json(200, legacyPerformanceBody({ paper: { available: false, error: "database unavailable" } }));
       try {
-        const report = await buildReport({ store, env: rt.paperEnv, market });
+        const report = await buildReport({ store, env: experimentNamespace(rt.ctx,market), market });
         const a = report.allTime;
         return json(200, legacyPerformanceBody({
           total: a.count.issued,
@@ -230,7 +231,17 @@ export default async (request, context) => {
       if (!store) return json(503, { ok: false, demo: true, error: "paper journal database unavailable", detail: rt.paperStoreError() });
       const day = url.searchParams.get("day") || undefined;
       if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(400, { ok: false, error: "day must be YYYY-MM-DD (Asia/Dubai)" });
-      const report = await buildReport({ store, env: rt.paperEnv, market, day });
+      const variant=url.searchParams.get("variant")||"risk";
+      if(!["risk","control","legacy"].includes(variant))return json(400,{error:"Invalid variant"});
+      const report = await buildReport({ store, env: experimentNamespace(rt.ctx,market,variant), market, day });
+      report.variant=variant;
+      report.strategyVersion=variant==="legacy"?"v1":"v2";
+      report.readOnly=variant==="legacy";
+      if(variant==="risk"){
+        report.assumptions.notionalUsd="variable / متغير";
+        report.assumptions.sizing="Planned risk up to $20/trade, $100 total; $10,000 gross notional budget shared across spot/futures. Gaps can exceed planned risk.";
+      }
+      if(variant!=="legacy")report.assumptions.stop="Initial stop unchanged; gap execution uses worse of stop and candle open.";
       return json(200, {
         ok: true,
         deployContext: rt.ctx,
@@ -245,18 +256,10 @@ export default async (request, context) => {
         ...report,
       });
     }
-    if (path === "/api/paper/activate" && request.method === "POST") {
-      const store = rt.getPaperStore();
-      if (!store) return json(503, { ok: false, error: "paper journal database unavailable" });
-      const st = await store.activate(rt.paperEnv, Date.now());
-      return json(200, { ok: true, env: rt.paperEnv, market, activatedAt: new Date(st.activatedAt).toISOString(), startDayDubai: dubaiDay(st.activatedAt) });
-    }
-    if (path === "/api/paper/tick" && request.method === "POST") {
-      // Manual, bounded, lease-protected tick (same code path the scheduled monitor uses).
-      const store = rt.getPaperStore();
-      if (!store) return json(503, { ok: false, error: "paper journal database unavailable" });
-      const result = await runTick({ store, env: rt.paperEnv, market, getSignals: () => getFreshCache(), fetch1m: rt.fetch1m, fetch1s: rt.fetch1s, owner: `manual-${Date.now()}` });
-      return json(200, { ok: true, trigger: "manual", ...result });
+    if (["/api/paper/activate","/api/paper/tick"].includes(path) && request.method==="POST") {
+      const {runExperimentCycle}=require("../platform/lib/experiment.js");
+      const result=await runExperimentCycle({runtimes:["spot","futures"].map(m=>runtimeFor(context,m))});
+      return json(200,{ok:true,...result});
     }
     if (path === "/api/forex") {
       return json(200, forexStatus());

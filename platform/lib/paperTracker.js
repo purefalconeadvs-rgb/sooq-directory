@@ -87,6 +87,7 @@ function tradeFromSignal(signal, { env, now, isTest = false }) {
     isTest,
     assumptions: {
       ...PAPER_DEFAULTS,
+      ...(signal.simulationParams || {}),
       entryRule: "limit at signal entryPrice; fill when a later 1m candle trades through it",
       stopRule: "initial stop unchanged",
       expiryRule: "pending → expired at expiresAt; open → time exit at first price after expiresAt",
@@ -271,6 +272,13 @@ function summarize(trades, events, { notionalUsd = PAPER_DEFAULTS.notionalUsd, d
   const realizedNetPct = trades.reduce((a, t) => a + (t.realizedNetPct || 0), 0);
   const unrealized = open.reduce((a, t) => a + unrealizedPct(t), 0);
 
+  const size=t=>t.assumptions?.notionalUsd ?? notionalUsd;
+  const usd=(rows,key)=>rows.reduce((sum,t)=>sum+(t[key]||0)*size(t)/100,0);
+  const closedNet=usd(closed,'realizedNetPct');
+  const closedWins=closed.filter(t=>t.realizedNetPct>0);
+  const closedLosses=closed.filter(t=>t.realizedNetPct<0);
+  const sizes=new Set(trades.map(size));
+  const sizeById=new Map(trades.map(t=>[t.id,size(t)]));
   // P&L booked by event timestamp inside the day (independent of when the signal was issued).
   let byEventDay = null;
   if (dayBounds) {
@@ -280,8 +288,8 @@ function summarize(trades, events, { notionalUsd = PAPER_DEFAULTS.notionalUsd, d
       grossPct: evs.reduce((a, e) => a + (e.grossPct || 0), 0),
       netPct: evs.reduce((a, e) => a + (e.netPct || 0), 0),
     };
-    byEventDay.grossUsd = (byEventDay.grossPct / 100) * notionalUsd;
-    byEventDay.netUsd = (byEventDay.netPct / 100) * notionalUsd;
+    byEventDay.grossUsd = evs.reduce((n,e)=>n+(e.grossPct||0)*(sizeById.get(e.tradeId) ?? notionalUsd)/100,0);
+    byEventDay.netUsd = evs.reduce((n,e)=>n+(e.netPct||0)*(sizeById.get(e.tradeId) ?? notionalUsd)/100,0);
   }
   return {
     count,
@@ -294,14 +302,20 @@ function summarize(trades, events, { notionalUsd = PAPER_DEFAULTS.notionalUsd, d
       winRateClosed: rate(count.closedProfit, count.closed),
     },
     pnl: {
-      notionalPerTradeUsd: notionalUsd,
+      notionalPerTradeUsd: sizes.size===1 ? [...sizes][0] : null,
+      variableSizing: sizes.size>1,
+      closedNetUsd: closedNet,
+      openRealizedNetUsd: usd(open,'realizedNetPct'),
+      feesUsd: usd(trades,'realizedGrossPct')-usd(trades,'realizedNetPct'),
+      averageWinUsd: closedWins.length ? usd(closedWins,'realizedNetPct')/closedWins.length : null,
+      averageLossUsd: closedLosses.length ? usd(closedLosses,'realizedNetPct')/closedLosses.length : null,
       realizedGrossPctSum: realizedGrossPct,
       realizedNetPctSum: realizedNetPct,
-      realizedGrossUsd: (realizedGrossPct / 100) * notionalUsd,
-      realizedNetUsd: (realizedNetPct / 100) * notionalUsd,
+      realizedGrossUsd: usd(trades,'realizedGrossPct'),
+      realizedNetUsd: usd(trades,'realizedNetPct'),
       unrealizedGrossPctSum: unrealized,
-      unrealizedGrossUsd: (unrealized / 100) * notionalUsd,
-      note: "Sums of per-trade % of a standard notional. Realized net includes the entry fee of every filled trade (also still-open ones). Unrealized is marked at the last observed 1m close and excludes exit fees.",
+      unrealizedGrossUsd: open.reduce((n,t)=>n+unrealizedPct(t)*size(t)/100,0),
+      note: "Per-trade percentage sums are not portfolio returns. USD values use each trade’s recorded notional. Realized net includes the entry fee of every filled trade (also still-open ones). Unrealized is marked at the last observed 1m close and excludes exit fees.",
     },
     byEventDay,
   };
@@ -366,7 +380,9 @@ async function buildReport({ store, env, day, market = "spot", now = Date.now() 
   const state = await store.getState(env);
   const selectedDay = day || dubaiDay(now);
   const bounds = dubaiDayBounds(selectedDay);
-  const all = await store.listTrades(env, { limit: 5000 });
+  const all = await store.listTrades(env, { limit: 5001 });
+  const historyTruncated=all.length>5000;
+  if(historyTruncated)all.length=5000;
   const dayTrades = all.filter((t) => t.activatedAt >= bounds.start && t.activatedAt < bounds.end);
   const dayEvents = await store.listEvents(env, { tradeIds: dayTrades.map((t) => t.id) });
   const eventsInDay = await store.listEvents(env, { fromMs: bounds.start, toMs: bounds.end });
@@ -396,7 +412,10 @@ async function buildReport({ store, env, day, market = "spot", now = Date.now() 
       liveTrades: live.length,
       staleLiveTrades: staleLive,
     },
-    daily: summarize(dayTrades, eventsInDay, { dayBounds: bounds }),
+    historyTruncated,
+    daily: summarize(dayTrades, dayEvents),
+    eventDay: summarize(all, eventsInDay, {dayBounds:bounds}).byEventDay,
+    highScore: summarize(dayTrades.filter(t=>Math.round(t.score*100)>=80),dayEvents),
     allTime: summarize(all, null),
     trades: dayTrades.map((t) => publicTrade(t, dayEvents)),
     assumptions: {

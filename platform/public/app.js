@@ -176,6 +176,8 @@
     alerts: [],
     paper: null,
     paperDay: null,
+    paperVariant: "risk",
+    paperScore: "all",
     paperBusy: false,
     forex: null,
   };
@@ -505,9 +507,15 @@
     const daySel = document.getElementById("perf-day");
     const days = [...new Set([p.day, ...(p.availableDays || [])])].sort().reverse();
     daySel.innerHTML = days.map((d) => `<option value="${escapeHtml(d)}"${d === p.day ? " selected" : ""}>${escapeHtml(d)}</option>`).join("");
-    document.getElementById("perf-activate").hidden = !!tr.activated;
+    document.getElementById("perf-activate").hidden = !!tr.activated || p.readOnly;
+    document.getElementById("perf-tick").hidden=!!p.readOnly;
+    const variants=document.getElementById("perf-variant").options;
+    variants[0].text=L("V2 — مخاطرة محدودة (تجربة)","V2 — bounded risk experiment");
+    variants[1].text=L("V2 — نفس الإشارات بحجم ثابت","V2 — same signals, fixed size");
+    variants[2].text=L("V1 — السجل السابق؛ متابعة فقط","V1 — previous journal; exits only");
     const sched = p.scheduler || {};
     const statusLines = [
+      p.variant==="risk" ? L("تجربة V2: ميزانية افتراضية مشتركة 10,000$؛ مخاطرة مخططة حتى 20$ للصفقة و100$ إجمالاً؛ الفجوات قد تتجاوزها. دخول 80 فأعلى فقط. ليست نتائج مثبتة.","V2 experiment: shared virtual $10,000 budget; planned risk up to $20 per trade / $100 total; gaps can exceed it. Entry score 80+. Unproven results.") : p.variant==="control" ? L("مقارنة: نفس إشارات V2 بحجم 1000$ ثابت؛ ليست محفظة مقيدة بنفس رأس المال.","Control: same V2 signals at fixed $1,000 size; not an equally capital-constrained portfolio.") : L("السجل السابق محفوظ؛ لا إشارات جديدة، وتستمر متابعة المفتوحة حتى الخروج.","Previous journal preserved; no new entries; open positions continue to exit."),
       `<strong>${tr.activated ? L("التتبع مفعّل منذ", "Tracking active since") + " " + escapeHtml(dubaiTime(tr.activatedAt)) + " " + L("(توقيت الإمارات)", "(UAE)") : L("التتبع غير مفعّل بعد في هذه البيئة — لا توجد نتائج.", "Tracking not activated in this environment — no results exist.")}</strong>`,
       `${L("البيئة", "Environment")}: <span class="mono">${escapeHtml(p.deployContext || p.env)}</span> · ${L("آخر فحص", "Last monitor tick")}: ${escapeHtml(dubaiTime(tr.lastTickAt))} · ${L("الحالة", "Status")}: <span class="mono">${escapeHtml(tr.lastTickStatus || "—")}</span>`,
       `${L("آخر مسح للإشارات", "Last signal scan")}: ${escapeHtml(dubaiTime(tr.lastScanAt))} · ${L("آخر شمعة سوق مرصودة", "Last market candle observed")}: ${escapeHtml(dubaiTime(tr.lastMarketObservationAt))} · ${L("صفقات حية", "Live trades")}: ${escapeHtml(tr.liveTrades ?? 0)}${tr.staleLiveTrades ? ` · <span class="down">${L("بيانات متأخرة", "stale")}: ${escapeHtml(tr.staleLiveTrades)}</span>` : ""}`,
@@ -516,7 +524,7 @@
     ].filter(Boolean);
     document.getElementById("perf-status").innerHTML = statusLines.map((x) => `<div>${x}</div>`).join("");
 
-    const d = p.daily || {};
+    const d = (state.paperScore==="80" ? p.highScore : p.daily) || {};
     const c = d.count || {};
     const pnl = d.pnl || {};
     const card = (label, value, cls = "") => `<article class="stat"><span>${label}</span><strong class="${cls}">${escapeHtml(value)}</strong></article>`;
@@ -536,22 +544,26 @@
       card(L("نسبة ربح المغلقة (التي دخلت فقط)", "Win rate (closed entered only)"), rateText(r.winRateClosed)),
       card(L("إصابة TP1 / TP2 / TP3 من الداخلة", "TP1 / TP2 / TP3 hit of entered"), `${rateText(r.tp1HitRate)} · ${rateText(r.tp2HitRate)} · ${rateText(r.tp3HitRate)}`),
       card(L("محقق صافٍ / إجمالي (محاكاة)", "Realized net / gross (sim.)"), `${signed(net, 2, "$")} / ${signed(gross, 2, "$")}`, Number(net) > 0 ? "up" : Number(net) < 0 ? "down" : ""),
+      card(L("صافي المغلقة فقط", "Closed trades net only"), signed(pnl.closedNetUsd,2,"$")),
+      card(L("المحقق من المفتوحة", "Realized from open trades"), signed(pnl.openRealizedNetUsd,2,"$")),
+      card(L("رسوم المحاكاة", "Simulated fees"), signed(pnl.feesUsd,2,"$")),
       card(L("غير محقق (مفتوحة)", "Unrealized (open)"), signed(unr, 2, "$"), Number(unr) > 0 ? "up" : Number(unr) < 0 ? "down" : ""),
     ].join("");
     const all = p.allTime?.count || {};
-    els.perfNote.textContent = L(
-      `حجم العينة لهذا اليوم: ${c.issued ?? 0} إشارة (منذ التفعيل إجمالاً: ${all.issued ?? 0}). مبالغ بالدولار لكل صفقة بحجم افتراضي ${pnl.notionalPerTradeUsd ?? 1000}$ — محاكاة وليست تنفيذاً حقيقياً. صفقات بترتيب غامض: ${c.ambiguous ?? 0} · بفجوات بيانات: ${c.withDataGaps ?? 0}. الأيام حسب توقيت الإمارات (UTC+4) من طوابع الأحداث على الخادم.`,
-      `Sample size for this day: ${c.issued ?? 0} signals (all-time since activation: ${all.issued ?? 0}). USD amounts assume a standard ${pnl.notionalPerTradeUsd ?? 1000}$ notional per trade — simulation, not real fills. Ambiguous-order trades: ${c.ambiguous ?? 0} · with data gaps: ${c.withDataGaps ?? 0}. Days are UAE time (UTC+4) from server event timestamps.`
+    const sizeNote = p.variant==="risk" ? L("حجم متغير حسب المخاطرة؛ لا تجمع النسب كعائد محفظة.","Variable risk sizing; summed percentages are not portfolio returns.") : L("حجم افتراضي 1000$ لكل صفقة.","Standard simulated $1,000 per trade.");
+    els.perfNote.textContent = sizeNote + " " + L(
+      `حجم العينة لهذا اليوم: ${c.issued ?? 0} إشارة (منذ التفعيل إجمالاً: ${all.issued ?? 0}). مبالغ محاكاة حسب الحجم المسجل لكل صفقة — ليست تنفيذاً حقيقياً. صفقات بترتيب غامض: ${c.ambiguous ?? 0} · بفجوات بيانات: ${c.withDataGaps ?? 0}. التجميع حسب يوم تفعيل الصفقة بتوقيت الإمارات؛ ليس يوم تحقق الربح. ${p.historyTruncated ? "السجل محدود بآخر 5000 صفقة." : ""}`,
+      `Sample size for this day: ${c.issued ?? 0} signals (all-time since activation: ${all.issued ?? 0}). USD amounts use each recorded trade size — simulation, not real fills. Ambiguous-order trades: ${c.ambiguous ?? 0} · with data gaps: ${c.withDataGaps ?? 0}. Grouped by activation day (UAE), not profit booking day. ${p.historyTruncated ? "Limited to latest 5000 trades." : ""}`
     );
 
-    const trades = p.trades || [];
+    const trades = (p.trades || []).filter(t=>state.paperScore!=="80"||Math.round(t.score*100)>=80);
     document.getElementById("perf-trades").innerHTML = trades.length
       ? trades.map((t) => {
           const evs = (t.events || []).map((e) => `<li><span class="mono">${escapeHtml(dubaiTime(e.at))}</span> · <strong>${escapeHtml(lbl(EVENT_LABEL, e.type))}</strong>${e.price != null ? ` @ <span class="mono">${fmt(e.price)}</span>` : ""}${e.fraction != null && e.type !== "fill" ? ` · ${(e.fraction * 100).toFixed(0)}%` : ""}${e.netPct != null ? ` · ${L("صافي", "net")} <span class="mono">${signed(e.netPct, 3, "%")}</span>` : ""}${e.resolution ? ` · <span class="muted mono">${escapeHtml(e.resolution)}</span>` : ""}${e.type === "gap" && e.detail?.missingMinutes ? ` · ${escapeHtml(e.detail.missingMinutes)} ${L("دقيقة", "min")}` : ""}</li>`).join("");
           const res = t.status === "open" ? `${L("غير محقق", "unrealized")} ${signed(t.unrealizedGrossPct, 2, "%")}` : `${L("صافي محقق", "net realized")} ${signed(t.realizedNetPct, 2, "%")}`;
           return `<article class="paper-trade">
             <header><strong>${escapeHtml(t.symbol)}</strong><span class="side-tag ${sideClass(t.side)}">${escapeHtml(sideLabel(t.side))}</span><span class="status-tag status-${escapeHtml(t.status)}">${escapeHtml(lbl(STATUS_LABEL, t.status))}${t.outcome ? " · " + escapeHtml(lbl(OUTCOME_LABEL, t.outcome)) : ""}</span>${t.ambiguous ? `<span class="status-tag warn">${L("ترتيب غامض", "ambiguous")}</span>` : ""}${t.gapMinutes ? `<span class="status-tag warn">${L("فجوة", "gap")} ${escapeHtml(t.gapMinutes)}m</span>` : ""}${t.isTest ? `<span class="status-tag warn">TEST</span>` : ""}</header>
-            <div class="paper-levels mono"><span>${L("دخول", "Entry")} ${fmt(t.entry)}</span><span>SL ${fmt(t.stop)}</span><span>TP1 ${fmt(t.tp1)}</span><span>TP2 ${fmt(t.tp2)}</span><span>TP3 ${fmt(t.tp3)}</span></div>
+            <div class="meta-line">${L("الحجم التجريبي","Simulated size")}: ${fmt(t.assumptions?.notionalUsd)}$ · ${L("الدرجة","Score")}: ${Math.round(t.score*100)}/100</div><div class="paper-levels mono"><span>${L("دخول", "Entry")} ${fmt(t.entry)}</span><span>SL ${fmt(t.stop)}</span><span>TP1 ${fmt(t.tp1)}</span><span>TP2 ${fmt(t.tp2)}</span><span>TP3 ${fmt(t.tp3)}</span></div>
             <div class="meta-line">${L("التفعيل", "Activated")}: ${escapeHtml(dubaiTime(t.activatedAt))} · ${L("الصلاحية حتى", "Expires")}: ${escapeHtml(dubaiTime(t.expiresAt))} · ${escapeHtml(res)}</div>
             <details><summary>${L("سجل الأحداث", "Event trail")} (${(t.events || []).length})</summary><ul class="event-trail">${evs || `<li class="muted">${L("لا أحداث بعد — لم تصل الأسعار لأي مستوى.", "No events yet — price has not reached any level.")}</li>`}</ul>
             <p class="muted mono">${escapeHtml(t.source)} · ${escapeHtml(t.marketType)} · ${L("بيانات الإشارة", "signal data")} ${escapeHtml(dubaiTime(t.signalDataAt))} · ${L("مرصود حتى", "observed through")} ${escapeHtml(dubaiTime(t.observedThrough))} · id ${escapeHtml(String(t.signalId))}</p></details>
@@ -559,7 +571,7 @@
         }).join("")
       : `<div class="notice">${tr.activated ? L("لا توجد صفقات تجريبية لهذا اليوم بعد.", "No paper trades for this day yet.") : L("لا توجد بيانات: التتبع لم يُفعَّل. لا تُعبأ نتائج بأثر رجعي.", "No data: tracking not activated. Results are never backfilled.")}</div>`;
     const as = p.assumptions || {};
-    document.getElementById("perf-assumptions").innerHTML = ["allocation", "entry", "stop", "expiry", "ambiguity", "fees", "short", "dataSource"]
+    document.getElementById("perf-assumptions").innerHTML = ["sizing", "allocation", "entry", "stop", "expiry", "ambiguity", "fees", "short", "dataSource"]
       .filter((k) => as[k])
       .map((k) => `<li><strong>${escapeHtml(k)}</strong>: ${escapeHtml(as[k])}</li>`)
       .join("") + `<li><strong>notional</strong>: ${escapeHtml(as.notionalUsd)} USD · <strong>fee/side</strong>: ${escapeHtml(as.feePctPerSide)}%</li>`;
@@ -567,15 +579,15 @@
 
   async function loadPaper(day) {
     if (!state.authenticated) return;
-    const requestMarket=state.market;
+    const requestMarket=state.market, requestVariant=state.paperVariant;
     const want = day || state.paperDay || "";
     try {
-      const data = await fetchJson(`/api/paper${want ? `?day=${encodeURIComponent(want)}` : ""}`);
-      if (!state.authenticated || requestMarket!==state.market) return;
+      const data = await fetchJson(`/api/paper?variant=${requestVariant}${want ? `&day=${encodeURIComponent(want)}` : ""}`);
+      if (!state.authenticated || requestMarket!==state.market || requestVariant!==state.paperVariant) return;
       state.paper = data;
       state.paperDay = data.day;
     } catch (err) {
-      if (requestMarket!==state.market) return;
+      if (requestMarket!==state.market || requestVariant!==state.paperVariant) return;
       state.paper = null;
       document.getElementById("perf-status").innerHTML = `<div class="down">${escapeHtml(L("تعذر تحميل سجل التداول التجريبي: ", "Could not load the paper journal: ") + (err.message || err))}</div>`;
     }
@@ -592,7 +604,7 @@
       const res = await fetchJson(`/api/paper/${kind}`, { method: "POST" });
       if (kind === "tick") {
         const cap = res.capture || {}, mon = res.monitor || {};
-        showToast(res.ran ? L(`تم الفحص: إشارات جديدة ${cap.inserted ?? 0} · صفقات متابعة ${mon.live ?? 0} · أحداث ${mon.events ?? 0}`, `Checked: new ${cap.inserted ?? 0} · followed ${mon.live ?? 0} · events ${mon.events ?? 0}`) : L(`لم يُنفَّذ: ${res.reason}`, `Not run: ${res.reason}`));
+        showToast(res.ran ? L(`اكتملت دورة المحاكاة؛ مرشحات جديدة ${res.accepted ?? 0}`, `Simulation cycle completed; new candidates ${res.accepted ?? 0}`) : L(`لم يُنفَّذ: ${res.reason}`, `Not run: ${res.reason}`));
       } else showToast(L("بدأ التتبع التجريبي", "Demo tracking started"));
     } catch (err) {
       showToast(String(err.message || err));
@@ -704,7 +716,9 @@
       ["TP1 / TP2 / TP3", `${fmt(signal.takeProfit1)} / ${fmt(signal.takeProfit2)} / ${fmt(signal.takeProfit3)}`],
       [t("colStop"), fmt(signal.stopPrice)],
       [t("colRR"), rr(signal.riskReward)],
-      [t("colScore"), `${gradeLabel(signal)}`],
+      [t("colScore"), `${gradeLabel(signal)} · ${L("حد المعادلة","Formula maximum")} ${signal.scoreMaximum || "—"} · ${L("ليس احتمال نجاح","not a win probability")}`],
+      [L("سعر الإشارة عند إغلاق الشمعة","Signal candle close price"), fmt(signal.entryPrice)],
+      [L("وقت شمعة الإشارة","Signal candle time"), dubaiTime(signal.signalCandleAt)],
       [state.lang === "ar" ? "معايرة احتمالية؟" : "Calibrated probability?", signal.scoreIsCalibratedProbability ? (state.lang==="ar"?"نعم":"Yes") : (state.lang==="ar"?"لا":"No")],
       [state.lang === "ar" ? "صدرت" : "Issued", signal.issuedAt || "—"],
       [state.lang === "ar" ? "تنتهي" : "Expires", signal.expiresAt || "—"],
@@ -858,6 +872,8 @@
   });
 
   document.getElementById("logout-btn")?.addEventListener("click", () => logout());
+  document.getElementById("perf-variant")?.addEventListener("change",e=>{state.paperVariant=e.target.value;state.paper=null;state.paperDay=null;loadPaper();});
+  document.getElementById("perf-score")?.addEventListener("change",e=>{state.paperScore=e.target.value;renderPerformance();});
   document.getElementById("perf-reload")?.addEventListener("click", () => loadPaper());
   document.getElementById("perf-tick")?.addEventListener("click", () => paperAction("tick"));
   document.getElementById("perf-activate")?.addEventListener("click", () => paperAction("activate"));

@@ -170,8 +170,10 @@ function applyCandle(trade, c, events, params, resolution) {
 
 function hitStop(trade, c, events, params, resolution, ambiguous) {
   const fraction = trade.remaining;
-  const g = grossPct(trade, trade.stop, fraction);
-  const n = g - exitFeePct(trade, trade.stop, fraction, params);
+  const execution = params.engineVersion === "v2"
+    ? (isLong(trade) ? Math.min(trade.stop,c.open) : Math.max(trade.stop,c.open)) : trade.stop;
+  const g = grossPct(trade, execution, fraction);
+  const n = g - exitFeePct(trade, execution, fraction, params);
   trade.remaining = 0;
   trade.realizedGrossPct += g;
   trade.realizedNetPct += n;
@@ -179,7 +181,7 @@ function hitStop(trade, c, events, params, resolution, ambiguous) {
   events.push({
     type: "sl",
     at: c.openTime,
-    price: trade.stop,
+    price: execution,
     fraction,
     grossPct: g,
     netPct: n,
@@ -288,7 +290,13 @@ async function advanceTrade(tradeIn, candles, opts = {}) {
       const fineRows = (fine || [])
         .filter((f) => f.openTime >= c.openTime && f.openTime < c.openTime + MINUTE)
         .sort((a, b) => a.openTime - b.openTime);
-      if (fineRows.length) {
+      const completeFine = fineRows.length === 60 && fineRows.every((f,i)=>
+        f.openTime===c.openTime+i*1000 && f.closeTime===f.openTime+999 &&
+        ['open','high','low','close'].every(k=>Number.isFinite(f[k]) && f[k]>0) &&
+        f.high>=Math.max(f.open,f.close,f.low) && f.low<=Math.min(f.open,f.close,f.high)) &&
+        Math.abs(Math.max(...fineRows.map(f=>f.high))-c.high)<=c.high*1e-8 &&
+        Math.abs(Math.min(...fineRows.map(f=>f.low))-c.low)<=c.high*1e-8;
+      if (completeFine) {
         let amb = false;
         for (const f of fineRows) {
           if (trade.status !== "pending" && trade.status !== "open") break;

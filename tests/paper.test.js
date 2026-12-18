@@ -111,7 +111,7 @@ test("ambiguity resolved with real-order 1s data: TP1 first, then SL", async () 
   const t = trade();
   const m1 = T0 + MINUTE;
   const cs = [candle(0, 101, 101, 99.9, 100.5), candle(1, 100, 106, 94, 100)];
-  const fine = async (openMs) => (openMs === m1 ? [sec(m1, 0, 100, 100.5, 99.8, 100.3), sec(m1, 10, 101, 106, 101, 105.5), sec(m1, 40, 99, 99, 94, 95)] : []);
+  const fine = async (openMs) => (openMs === m1 ? Array.from({length:60},(_,i)=>i===10?sec(m1,i,101,106,101,105.5):i===40?sec(m1,i,99,99,94,95):sec(m1,i,100,100.5,99.8,100.3)) : []);
   const { trade: out, events, fineFetches } = await advanceTrade(t, cs, { now: LATER, fineFetcher: fine });
   assert.equal(fineFetches, 1);
   assert.deepEqual(types(events), ["fill", "tp1", "sl"]);

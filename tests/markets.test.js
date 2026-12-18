@@ -11,7 +11,7 @@ const T=require('../platform/lib/paperTracker');
 const now=Date.now();
 const bars=(down=false)=>Array.from({length:80},(_,i)=>{const close=down?200-i*.2+Math.sin(i)*2:100+i;return {openTime:now-(81-i)*60000,closeTime:now-(80-i)*60000-1,open:close+.1,close,high:close+1,low:close-1,volume:i===79?1000:100+i};});
 const symbols=['BTC','USDC'].map(base=>({symbol:base+'USDT',baseAsset:base,quoteAsset:'USDT',marginAsset:'USDT',contractType:'PERPETUAL',status:'TRADING'}));
-const tickers=symbols.map(s=>({symbol:s.symbol,lastPrice:'100',quoteVolume:'10000000',count:10000,priceChangePercent:'1'}));
+const tickers=symbols.map(s=>({symbol:s.symbol,lastPrice:'100',quoteVolume:'10000000',count:10000,priceChangePercent:'1',closeTime:now}));
 function mem(){const map=new Map();return name=>({get:async k=>map.get(name+':'+k),setJSON:async(k,v)=>map.set(name+':'+k,v)});}
 function signal(market,side='LONG') {const long=side==='LONG';return {id:'same-signal',symbol:'BTCUSDT',baseAsset:'BTC',quoteAsset:'USDT',tradeType:market,dataSource:MARKETS[market].source,side,entryPrice:100,stopPrice:long?95:105,takeProfit1:long?105:95,takeProfit2:long?109:91,takeProfit3:long?113:87,issuedAt:new Date(now-1000).toISOString(),dataUpdatedAt:new Date(now-1000).toISOString(),expiresAt:new Date(now+3600000).toISOString()};}
 
@@ -39,9 +39,9 @@ test('spot bearish signals cannot open shorts and futures funding cannot influen
 });
 test('scan uses supplied market provider; missing funding stays null, never spot substitute',async()=>{
  let candles=0;
- const provider={exchangeInfoTrading:async()=>({symbols,serverTime:now}),ticker24h:async()=>tickers,premiumIndex:async()=>{throw Error('funding unavailable');},klines:async()=>{candles++;return bars(true);}};
+ const provider={exchangeInfoTrading:async()=>({symbols,serverTime:now}),ticker24h:async()=>tickers,premiumIndex:async()=>{throw Error('funding unavailable');},klines:async(symbol,tf)=>{candles++;const step={'15m':900000,'1h':3600000,'4h':14400000}[tf],end=Math.floor(Date.now()/step)*step;return bars(true).map((b,i)=>({...b,openTime:end-(80-i)*step,closeTime:end-(79-i)*step-1}));}};
  const scan=await runScan({market:'futures',provider});
- assert.equal(candles,2);assert.equal(scan.market,'futures');assert.equal(scan.opportunities.length,1);
+ assert.equal(candles,3);assert.equal(scan.market,'futures');assert.equal(scan.opportunities.length,1);
  assert.equal(scan.opportunities[0].dataSource,MARKETS.futures.source);assert.equal(scan.opportunities[0].funding.available,false);assert.equal(scan.opportunities[0].fundingRate,null);
 });
 test('runtime isolates cache, coalesces parallel scans and backs off when futures unavailable',async()=>{
