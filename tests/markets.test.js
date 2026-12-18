@@ -84,3 +84,8 @@ test('futures LONG and SHORT use futures observations and report independent dai
  assert.equal((await store.listTrades(journalNamespace('test','spot'))).length,0);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('new captures wait for the first closed candle instead of requesting a reversed time range',async()=>{
+ const t=T.tradeFromSignal(signal('futures'),{env:'test:futures',now});let requests=0;
+ const result=await T.monitorLive({store:{listLive:async()=>[t]},env:t.env,market:'futures',now,fetch1m:async()=>{requests++;throw Error('must not fetch future interval');}});
+ assert.equal(requests,0);assert.equal(result.stats.fetchErrors,0);
+});

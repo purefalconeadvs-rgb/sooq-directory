@@ -147,6 +147,8 @@ async function monitorLive({ store, env, now, fetch1m, fetch1s, market = "spot" 
     if ((t.marketType || "spot") !== market || t.source !== (market === "futures" ? "binance-usdm-futures" : "binance-data-api")) {
       stats.fetchErrors++; errors.push('Stored trade provenance does not match market'); return;
     }
+    // Newly captured trades start at the next full minute; wait for a closed candle.
+    if (t.cursorMs + MINUTE > now) return;
     let candles;
     try {
       candles = await fetch1m(t.symbol, t.cursorMs, now);

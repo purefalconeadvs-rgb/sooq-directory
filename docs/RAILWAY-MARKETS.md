@@ -19,4 +19,4 @@ The owner authorized migration, fresh journals and completion of the previously 
 - Failure to fetch a market clears actionable display and shows unavailable with the source and last successful time. Prior trade records remain; matching-market monitor errors are surfaced instead of substituting prices.
 
 ## Validation
-Run `node --test tests/*.test.js` (32 tests). Includes legacy regression suite, independent identity/cache/ledger/report tests, actual futures URL selection, unsupported fine candle refusal, source rejection, spot-short prevention, funding separation and futures LONG/SHORT outcomes. Live API and Railway browser verifiers accompany deployment.
+Run `node --test tests/*.test.js` (33 tests). Includes legacy regression suite, independent identity/cache/ledger/report tests, actual futures URL selection, unsupported fine candle refusal, source rejection, spot-short prevention, funding separation and futures LONG/SHORT outcomes. Live API and Railway browser verifiers accompany deployment.
