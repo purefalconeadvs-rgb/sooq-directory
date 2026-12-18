@@ -15,7 +15,7 @@ const { analyzeSymbol, buildRadar } = require("./analyze");
 const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
 const { isExcludedRow } = require("./stablecoins");
 
-const CACHE_SCHEMA_VERSION = 4;
+const CACHE_SCHEMA_VERSION = 5;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -106,6 +106,12 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       if (!signal) return null;
       return {
         ...signal,
+        flow: last15 && last15.volume>0 && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
+          open:last15.open,close:last15.close,high:last15.high,previous:candlesByTf["15m"].at(-2).close,
+          pressure:2*last15.takerBuy/last15.volume-1,
+          high48:Math.max(...candlesByTf["15m"].slice(-49,-1).map(b=>b.high)),
+          floor:Math.min(...candlesByTf["15m"].slice(-22,-2).map(b=>b.low))
+        }:null,
         currentPrice: c.lastPrice,
         currentPriceAt: c.tickerCloseTime ? new Date(Number(c.tickerCloseTime)).toISOString() : null,
         signalPrice: signal.entryPrice,

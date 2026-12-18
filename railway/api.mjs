@@ -220,6 +220,10 @@ export default async (request, context) => {
         return json(200, legacyPerformanceBody({ paper: { available: false, error: String(err.message || err).slice(0, 200) } }));
       }
     }
+    if(path==="/api/v3-report"){
+      const {readV3}=await import("./v3.mjs");
+      return json(200,await readV3(rt.ctx,market));
+    }
     if (path === "/api/paper/legacy") {
       const store=rt.getPaperStore();
       if (!store) return json(503,{ok:false,error:"database unavailable"});

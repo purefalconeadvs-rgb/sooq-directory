@@ -51,7 +51,7 @@ function mapKline(row) {
     high: +row[2],
     low: +row[3],
     close: +row[4],
-    volume: +row[5],
+    volume: +row[5], takerBuy: Number(row[9]),
     closeTime: row[6],
   };
 }

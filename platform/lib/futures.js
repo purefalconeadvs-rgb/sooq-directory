@@ -6,7 +6,7 @@ function createFuturesProvider(request = fetchJson) {
   const get = (path, params = {}) => request(`${BASE}/fapi/v1/${path}?${new URLSearchParams(params)}`);
   function mapRows(rows) {
     if (!Array.isArray(rows)) throw Error('Invalid futures candle response');
-    return rows.map(r => ({openTime:Number(r[0]),open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:Number(r[5]),closeTime:Number(r[6])}));
+    return rows.map(r => ({openTime:Number(r[0]),open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:Number(r[5]),takerBuy:Number(r[9]),closeTime:Number(r[6])}));
   }
   return {
     source: MARKETS.futures.source,

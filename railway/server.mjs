@@ -38,6 +38,10 @@ if(process.env.PAPER_MONITOR_ENABLED==='true'){
 
  }finally{busy=false;}};
  timer=setInterval(tick,300000);
+ const {runV3}=await import('./v3.mjs');
+ const update=()=>runV3(runtimes).catch(e=>console.error('V3 cycle failed',e.name));
+ setInterval(update,300000).unref();
+ update();
 }
 async function close(){clearInterval(timer);server.close(async()=>{await pool.end();process.exit(0);});}
 process.on('SIGTERM',close);process.on('SIGINT',close);

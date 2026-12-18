@@ -268,6 +268,7 @@
       document.getElementById("overview-summary").textContent=t("overviewPending");
       els.meta.textContent="—"; els.alertBadge.textContent="0"; showHealth(null,"pending");
       els.modal.hidden = true; closeSidebar(); els.assistantLog.textContent = t("emptyAssistant");
+      document.getElementById("v3").replaceChildren();
       els.adminJson.textContent = ""; document.getElementById("admin-overview").replaceChildren();
       [els.dashList, els.dashTable, els.oppList, els.marketsBody, els.heatmap, els.radarTop, els.radarVol, els.radarMovers, els.perfCards, els.alertsList, document.getElementById("perf-rates"), document.getElementById("perf-trades"), document.getElementById("perf-status"), document.getElementById("coverage-line")].forEach(el=>el&&el.replaceChildren());
       [els.statActive,els.statWait,els.statTop,els.statSource].forEach(el=>el.textContent="—");
@@ -577,7 +578,24 @@
       .join("") + `<li><strong>notional</strong>: ${escapeHtml(as.notionalUsd)} USD · <strong>fee/side</strong>: ${escapeHtml(as.feePctPerSide)}%</li>`;
   }
 
+  async function loadV3(){
+    const market=state.market, el=document.getElementById("v3");
+    el.replaceChildren();
+    try{
+      const r=await fetchJson("/api/v3-report");
+      if(market!==state.market||!state.authenticated)return;
+      const money=n=>signed(n,2,"$");
+      const history=r.history.map(h=>h.side+" ("+h.n+") "+(h.rate==null?L("بيانات غير كافية","Insufficient data"):(100*h.rate).toFixed(1)+"%")).join(" · ");
+      el.innerHTML='<h2>V3 · '+marketLabel()+' · '+L("محاكاة مستقلة","Separate simulation")+'</h2>'+
+        '<p>'+L("قيمة المحفظة المشتركة","Combined equity")+' '+money(r.equity)+' / $1,000 · '+L("آخر دورة","Last cycle")+' '+(r.last?dubaiTime(r.last):"—")+'</p>'+
+        '<p>'+L("مفتوحة","Open")+' '+r.open.length+' · '+L("مغلقة","Closed")+' '+r.count+' · '+L("صافي المغلقة","Closed net")+' '+money(r.net)+'</p>'+
+        '<p>'+history+'</p><p class="muted">'+L("نسبة الفوز بعد 30 إغلاقًا لكل اتجاه. حجم الفوري حتى 100$ وهامش العقود حتى 100$ برافعة 5×. رسوم 0.1% وانزلاق 0.05% لكل جانب، والتمويل حسب التسوية. التصفية غير محسوبة. الفلاتر أدناه تخص السجلات السابقة.","Win rates after 30 closes per direction. Spot up to $100, futures margin up to $100 at 5×. Fees 0.1% and slippage 0.05% per side plus settled funding. No liquidation model. Filters below apply to earlier journals.")+'</p>'+
+        (r.paused?'<p>'+L("الدخول متوقف مؤقتًا","Entries paused")+'</p>':'')+
+        [...r.open,...r.closed].map(t=>'<div class="paper-trade"><strong>'+escapeHtml(t.symbol)+' · '+t.side+' · '+t.score+'/100</strong> '+(t.exit?L("مغلقة","Closed"):L("مفتوحة","Open"))+' · '+L("الدخول","Entry")+' '+fmt(t.price)+' · SL '+fmt(t.stop)+' · '+L("الحجم","Size")+' '+money(t.size)+' · '+L("المحقق","Realized")+' '+money(t.net)+' · '+L("الرسوم","Fees")+' '+money(t.fees)+' · '+L("التمويل","Funding")+' '+money(t.funding)+'</div>').join("");
+    }catch{if(market===state.market)el.textContent=L("تعذر تحميل V3","V3 unavailable");}
+  }
   async function loadPaper(day) {
+    if(state.authenticated)loadV3();
     if (!state.authenticated) return;
     const requestMarket=state.market, requestVariant=state.paperVariant;
     const want = day || state.paperDay || "";
