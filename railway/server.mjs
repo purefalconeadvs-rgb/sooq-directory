@@ -29,8 +29,17 @@ const server=http.createServer(async(req,res)=>{
 server.listen(Number(process.env.PORT||4055),'0.0.0.0',()=>console.log('STMR Railway server ready'));
 let timer,busy=false;
 if(process.env.PAPER_MONITOR_ENABLED==='true'){
- const {createRuntime}=await import('../platform/lib/runtime.js');const {runTick}=await import('../platform/lib/paperTracker.js');const rt=createRuntime(process.env.CONTEXT,{getStore,getDatabase});
- timer=setInterval(async()=>{if(busy)return;busy=true;try{await runTick({store:rt.getPaperStore(),env:rt.ctx,getSignals:()=>rt.getFreshCache(),fetch1m:rt.fetch1m,fetch1s:rt.fetch1s,owner:'railway-'+process.pid});}catch(e){console.error('Monitor failed',e.code||e.name);}finally{busy=false;}},300000);
+ const {createRuntime}=await import('../platform/lib/runtime.js');
+ const {runTick}=await import('../platform/lib/paperTracker.js');
+ const runtimes=['spot','futures'].map(market=>createRuntime(process.env.CONTEXT,{getStore,getDatabase,market}));
+ const tick=async()=>{if(busy)return;busy=true;try{
+  // Sequential bounded markets: no simultaneous bursts, independent leases and journals.
+  for(const rt of runtimes){try{
+   const result=await runTick({store:rt.getPaperStore(),env:rt.paperEnv,market:rt.market,getSignals:()=>rt.getFreshCache(),fetch1m:rt.fetch1m,fetch1s:rt.fetch1s,owner:'railway-'+process.pid+'-'+rt.market});
+   console.log('Demo monitor',rt.market,result.status||result.reason);
+  }catch(e){console.error('Monitor failed',rt.market,e.code||e.name);}}
+ }finally{busy=false;}};
+ timer=setInterval(tick,300000);
 }
 async function close(){clearInterval(timer);server.close(async()=>{await pool.end();process.exit(0);});}
 process.on('SIGTERM',close);process.on('SIGINT',close);

@@ -183,7 +183,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   }
 
   // Funding / OI soft signals when present
-  if (meta.fundingRate != null) {
+  if (meta.tradeType === "futures" && meta.fundingRate != null) {
     const fr = Number(meta.fundingRate);
     if (fr > 0.0003) {
       shortScore += 0.03;
@@ -198,6 +198,8 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   if (side === "LONG" && htfBias === "SHORT") side = "WAIT";
   if (side === "SHORT" && htfBias === "LONG") side = "WAIT";
 
+  // Cash spot cannot open a short position: retain bearish analysis as AVOID.
+  if (side === "SHORT" && meta.tradeType !== "futures") side = "AVOID";
   const stopDist = a * 1.6;
   const entryZone =
     side === "LONG"
@@ -234,14 +236,14 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   };
 
   return {
-    id: `${symbol}-${issuedAt}`,
+    id: `${meta.tradeType || "spot"}:${symbol}:${issuedAt}`,
     symbol,
     name: symbol.replace("USDT", "").replace("BUSD", ""),
     venue: "Binance",
     market: "crypto",
     tradeType: meta.tradeType || "spot",
     side,
-    status: side === "WAIT" ? "waiting" : "active",
+    status: ["WAIT", "AVOID"].includes(side) ? "waiting" : "active",
     score: Math.min(1, score),
     // Do NOT present score as calibrated win probability
     scoreIsCalibratedProbability: false,
@@ -280,9 +282,9 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     },
     change24h: meta.change24h ?? null,
     volume24h: meta.volume24h ?? null,
-    fundingRate: meta.fundingRate ?? null,
+    fundingRate: meta.tradeType === "futures" ? meta.fundingRate ?? null : null,
     openInterest: meta.openInterest ?? null,
-    dataSource: "binance-data-api",
+    dataSource: meta.tradeType === "futures" ? "binance-usdm-futures" : "binance-data-api",
     dataUpdatedAt: meta.dataUpdatedAt || issuedAt,
   };
 }

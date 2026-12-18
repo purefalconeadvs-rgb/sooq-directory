@@ -33,7 +33,7 @@ const DEFAULTS = Object.freeze({
   cap: 60,
 });
 
-function buildUniverse({ exchangeSymbols, tickers, options = {} }) {
+function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot" }) {
   const opts = { ...DEFAULTS, ...options };
   const tickerBySymbol = new Map();
   for (const t of tickers || []) tickerBySymbol.set(t.symbol, t);
@@ -61,7 +61,7 @@ function buildUniverse({ exchangeSymbols, tickers, options = {} }) {
 
   const candidates = [];
   for (const s of exchangeSymbols || []) {
-    if (s.status !== "TRADING" || s.isSpotTradingAllowed === false) {
+    if (s.status !== "TRADING" || (market === "spot" ? s.isSpotTradingAllowed === false : s.contractType !== "PERPETUAL" || !["USDT", "USDC"].includes(s.quoteAsset) || s.marginAsset !== s.quoteAsset)) {
       excluded.notTrading++;
       continue;
     }

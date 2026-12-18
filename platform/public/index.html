@@ -73,6 +73,12 @@
         </header>
 
         <main class="content">
+          <div class="market-switch" role="group" aria-label="السوق">
+            <button type="button" class="chip active" data-market="spot" aria-pressed="true">الفوري · Spot</button>
+            <button type="button" class="chip" data-market="futures" aria-pressed="false">العقود الآجلة · Futures</button>
+          </div>
+          <p id="market-description" class="notice">السوق الفوري — شراء أو انتظار/تجنّب؛ لا صفقات بيع قصير.</p>
+          <p id="market-unavailable" class="notice" role="status" hidden></p>
           <section class="panel active" data-panel-view="dashboard">
             <div class="dashboard-overview">
               <div class="overview-copy"><div class="overview-status"><span id="status-indicator" class="status-dot"></span><span id="status-text" data-i18n="connecting">جارٍ الاتصال</span></div>

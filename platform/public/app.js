@@ -160,6 +160,7 @@
   };
 
   const state = {
+    market: "spot",
     authenticated: false,
     lang: localStorage.getItem("stmr_lang") === "en" ? "en" : "ar",
     theme: localStorage.getItem("stmr_theme") === "light" ? "light" : "dark",
@@ -222,6 +223,7 @@
   function sideLabel(side) {
     if (side === "LONG") return t("long");
     if (side === "SHORT") return t("short");
+    if (side === "AVOID") return state.lang === "ar" ? "تجنّب / اتجاه هابط" : "Avoid / bearish";
     return t("wait");
   }
 
@@ -232,6 +234,10 @@
   }
 
   async function fetchJson(url, opts = {}) {
+    const selectedMarket=state.market;
+    if(url.startsWith('/api/') && !/\/api\/(login|session|logout)/.test(url)) {
+      const u=new URL(url,location.origin);u.searchParams.set('market',selectedMarket);url=u.pathname+u.search;
+    }
     const res = await fetch(url, { cache: "no-store", credentials: "same-origin", ...opts });
     if (res.status === 401) {
       state.authenticated = false;
@@ -242,7 +248,9 @@
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `${url} ${res.status}`);
     }
-    return res.json();
+    const data=await res.json();
+    if(selectedMarket!==state.market){const error=new Error('market changed');error.staleMarket=true;throw error;}
+    return data;
   }
 
   function applyGate() {
@@ -299,7 +307,7 @@
     return list.filter((o) => {
       if (state.query && !String(o.symbol || "").toUpperCase().includes(state.query)) return false;
       if (state.filter === "all") return true;
-      if (state.filter === "LONG" || state.filter === "SHORT" || state.filter === "WAIT") return o.side === state.filter;
+      if (state.filter === "LONG" || state.filter === "SHORT" || state.filter === "AVOID" || state.filter === "WAIT") return o.side === state.filter;
       if (state.filter === "crypto") return o.market === "crypto";
       if (state.filter === "high") return o.riskLevel === "high";
       if (state.filter === "medium") return o.riskLevel === "medium";
@@ -312,7 +320,7 @@
     const items = [
       ["all", t("all")],
       ["LONG", t("filterLong")],
-      ["SHORT", t("filterShort")],
+      [state.market === "spot" ? "AVOID" : "SHORT", state.market === "spot" ? (state.lang === "ar" ? "تجنّب" : "Avoid") : t("filterShort")],
       ["WAIT", t("filterWait")],
       ["crypto", t("filterCrypto")],
       ["low", t("filterLow")],
@@ -363,7 +371,7 @@
     const list = filteredOpps();
     const all = state.data?.opportunities || state.data?.strong || [];
     const active = all.filter(o => ["LONG","SHORT"].includes(o.side));
-    const waiting = all.filter(o => o.side === "WAIT");
+    const waiting = all.filter(o => o.side === "WAIT" || o.side === "AVOID");
     const grades = active.map(grade).filter(v=>v!=null);
     els.statActive.textContent = state.data ? String(active.length) : "—";
     els.statWait.textContent = state.data ? String(waiting.length) : "—";
@@ -559,13 +567,15 @@
 
   async function loadPaper(day) {
     if (!state.authenticated) return;
+    const requestMarket=state.market;
     const want = day || state.paperDay || "";
     try {
       const data = await fetchJson(`/api/paper${want ? `?day=${encodeURIComponent(want)}` : ""}`);
-      if (!state.authenticated) return;
+      if (!state.authenticated || requestMarket!==state.market) return;
       state.paper = data;
       state.paperDay = data.day;
     } catch (err) {
+      if (requestMarket!==state.market) return;
       state.paper = null;
       document.getElementById("perf-status").innerHTML = `<div class="down">${escapeHtml(L("تعذر تحميل سجل التداول التجريبي: ", "Could not load the paper journal: ") + (err.message || err))}</div>`;
     }
@@ -616,8 +626,8 @@
     if (!cv) { el.textContent = ""; return; }
     const ex = cv.excluded || {};
     el.textContent = L(
-      `التغطية: حُلّل ${cv.analyzedOk ?? "—"} من ${cv.analyzed ?? "—"} زوجاً (الحد الأعلى ${cv.cap}) من أصل ${cv.eligible ?? "—"} زوجاً مؤهلاً و${cv.exchangeTradingSymbols ?? "—"} زوجاً قيد التداول على Binance Spot · مستبعد: مستقرة/مستقرة ${ex.stableStable ?? 0}، غير اتجاهية ${ex.nonDirectional ?? 0}، مقابل عملة ورقية ${ex.fiatQuoted ?? 0}، سيولة منخفضة ${ex.belowLiquidity ?? 0} · بيانات بيانات الأزواج ${dubaiTime(cv.exchangeInfoFetchedAt)} · أسعار 24س ${dubaiTime(cv.ticker24hFetchedAt)}`,
-      `Coverage: ${cv.analyzedOk ?? "—"} of ${cv.analyzed ?? "—"} pairs analysed (cap ${cv.cap}) out of ${cv.eligible ?? "—"} eligible and ${cv.exchangeTradingSymbols ?? "—"} TRADING Binance spot pairs · excluded: stable/stable ${ex.stableStable ?? 0}, non-directional ${ex.nonDirectional ?? 0}, fiat-quoted ${ex.fiatQuoted ?? 0}, below liquidity ${ex.belowLiquidity ?? 0} · metadata ${dubaiTime(cv.exchangeInfoFetchedAt)} · 24h tickers ${dubaiTime(cv.ticker24hFetchedAt)} (UAE)`
+      `التغطية: حُلّل ${cv.analyzedOk ?? "—"} من ${cv.analyzed ?? "—"} زوجاً (الحد الأعلى ${cv.cap}) من أصل ${cv.eligible ?? "—"} زوجاً مؤهلاً و${cv.exchangeTradingSymbols ?? "—"} زوجاً قيد التداول على Binance ${state.market} · مستبعد: مستقرة/مستقرة ${ex.stableStable ?? 0}، غير اتجاهية ${ex.nonDirectional ?? 0}، مقابل عملة ورقية ${ex.fiatQuoted ?? 0}، سيولة منخفضة ${ex.belowLiquidity ?? 0} · بيانات بيانات الأزواج ${dubaiTime(cv.exchangeInfoFetchedAt)} · أسعار 24س ${dubaiTime(cv.ticker24hFetchedAt)}`,
+      `Coverage: ${cv.analyzedOk ?? "—"} of ${cv.analyzed ?? "—"} pairs analysed (cap ${cv.cap}) out of ${cv.eligible ?? "—"} eligible and ${cv.exchangeTradingSymbols ?? "—"} TRADING Binance ${state.market} pairs · excluded: stable/stable ${ex.stableStable ?? 0}, non-directional ${ex.nonDirectional ?? 0}, fiat-quoted ${ex.fiatQuoted ?? 0}, below liquidity ${ex.belowLiquidity ?? 0} · metadata ${dubaiTime(cv.exchangeInfoFetchedAt)} · 24h tickers ${dubaiTime(cv.ticker24hFetchedAt)} (UAE)`
     );
   }
 
@@ -685,6 +695,11 @@
       [state.lang === "ar" ? "معايرة احتمالية؟" : "Calibrated probability?", signal.scoreIsCalibratedProbability ? (state.lang==="ar"?"نعم":"Yes") : (state.lang==="ar"?"لا":"No")],
       [state.lang === "ar" ? "صدرت" : "Issued", signal.issuedAt || "—"],
       [state.lang === "ar" ? "تنتهي" : "Expires", signal.expiresAt || "—"],
+      ...(signal.tradeType === "futures" ? [
+        [L("معدل التمويل المبلّغ", "Reported funding rate"), signal.funding?.available ? `${(signal.funding.lastFundingRate*100).toFixed(4)}% · ${dubaiTime(signal.funding.observedAt)}` : L("غير متاح", "Unavailable")],
+        [L("موعد التمويل القادم", "Next funding time"), dubaiTime(signal.funding?.nextFundingTime)],
+        [L("افتراض المحاكاة", "Simulation assumption"), L("بدون رافعة؛ التمويل والهامش والتصفية غير محسوبة", "Unleveraged; funding, margin and liquidation not modelled")]
+      ] : []),
       [state.lang === "ar" ? "المصدر" : "Source", `${signal.dataSource || ""} @ ${signal.dataUpdatedAt || ""}`],
     ];
     els.modalBody.innerHTML =
@@ -745,7 +760,26 @@
     document.getElementById("status-indicator").dataset.health = status;
     document.getElementById("status-text").textContent = t(status==="ok"?"sourceLive":status==="warn"?"sourceWarn":"connecting");
   }
+  function renderMarket(){
+    document.querySelectorAll('[data-market]').forEach(b=>{const active=b.dataset.market===state.market;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+    document.getElementById('market-description').textContent=state.market==='spot'
+      ? L('السوق الفوري — شراء أو انتظار/تجنّب؛ لا صفقات بيع قصير. سجل مستقل.','Cash spot — buy or wait/avoid; no short positions. Independent journal.')
+      : L('عقود USD-M الدائمة — بيانات عقود مستقلة وشراء/بيع تجريبي. بدون رافعة؛ التمويل والتصفية غير محسوبة في النتائج.','USD-M perpetual futures — independent data and LONG/SHORT simulation. Unleveraged; funding and liquidation not included.');
+    const el=document.getElementById('market-unavailable');el.hidden=state.data?.dataHealth?.ok!==false;
+    el.textContent=el.hidden?'':(state.data?.dataHealth?.warning||L('البيانات غير متاحة','Data unavailable'));
+  }
+  async function switchMarket(market){
+    if(!['spot','futures'].includes(market)||market===state.market||state.paperBusy)return;
+    state.market=market;state.refreshId++;state.loading=false;state.data=null;state.radar=null;state.performance=null;state.paper=null;state.paperDay=null;state.alerts=[];state.filter='all';state.query='';
+    document.getElementById('symbol-search').value='';
+    els.adminJson.textContent='';document.getElementById('admin-overview').innerHTML='';
+    els.modal.hidden=true;
+    renderMarket();renderLists();renderMarkets();renderPerformance();renderAlerts();renderCoverage();renderMarket();
+    await refreshAll();if(state.panel==='admin')loadAdmin();
+  }
+  document.querySelectorAll('[data-market]').forEach(b=>b.addEventListener('click',()=>switchMarket(b.dataset.market)));
   async function refreshAll() {
+    renderMarket();
     if (!state.authenticated || state.loading) return;
     state.loading = true;
     const requestId = ++state.refreshId;
@@ -763,7 +797,7 @@
       if(radar)state.radar=radar;
       if(perf)state.performance=perf;
       if(alerts)state.alerts=alerts.alerts||[];
-      renderFilters();renderLists();renderMarkets();renderRadar();renderPerformance();renderAlerts();renderCoverage();
+      renderFilters();renderLists();renderMarkets();renderRadar();renderPerformance();renderAlerts();renderCoverage();renderMarket();
       if(state.panel==="performance")loadPaper();
       const health = state.data?.dataHealth || {};
       const partialFailure=results.some(r=>r.status==="rejected");
@@ -790,6 +824,7 @@
       const fields=Object.entries(data||{}).filter(([,v])=>typeof v==="number"||typeof v==="boolean"||typeof v==="string");
       document.getElementById("admin-overview").innerHTML=fields.map(([key,value])=>`<article class="stat"><span>${escapeHtml(key)}</span><strong>${escapeHtml(value)}</strong></article>`).join("");
     } catch (err) {
+      if(err.staleMarket)return;
       els.adminJson.textContent = String(err.message || err);
     }
   }

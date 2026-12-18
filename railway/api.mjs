@@ -5,15 +5,17 @@ const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
 const { analyzeSymbol, buildRadar } = require("../platform/lib/analyze.js");
 const binance = require("../platform/lib/binance.js");
+const { marketName } = require("../platform/lib/market.js");
 const { createRuntime } = require("../platform/lib/runtime.js");
 const { runTick, buildReport, dubaiDay } = require("../platform/lib/paperTracker.js");
 const { forexStatus } = require("../platform/lib/forex.js");
 
 const runtimes = new Map();
-function runtimeFor(context) {
+function runtimeFor(context, market) {
   const ctx = context?.deploy?.context || process.env["CONTEXT"] || "unknown";
-  if (!runtimes.has(ctx)) runtimes.set(ctx, createRuntime(ctx, { getStore, getDatabase }));
-  return runtimes.get(ctx);
+  const key = `${ctx}:${market}`;
+  if (!runtimes.has(key)) runtimes.set(key, createRuntime(ctx, { getStore, getDatabase, market }));
+  return runtimes.get(key);
 }
 
 function legacyPerformanceBody(extra = {}) {
@@ -108,9 +110,11 @@ function assistantReply(question, lang, cache) {
 }
 
 export default async (request, context) => {
-  const rt = runtimeFor(context);
-  const { getFreshCache, loadCache, unavailableMarkets } = rt;
   const url = new URL(request.url);
+  let market;
+  try {market = marketName(url.searchParams.get("market") || "spot");} catch {return json(400, {ok:false,error:"market must be spot or futures"});}
+  const rt = runtimeFor(context, market);
+  const { getFreshCache, loadCache, unavailableMarkets } = rt;
   const path = url.pathname;
   const fakeReq = reqFromWeb(request);
 
@@ -122,7 +126,7 @@ export default async (request, context) => {
       authenticated: auth.isAuthed(fakeReq),
       passwordConfigured: auth.passwordConfigured,
       updatedAt: cache?.updatedAt || null,
-      dataHealth: cache?.dataHealth || { ok: true, source: "binance-data-api" },
+      dataHealth: cache?.dataHealth || { ok: false, source: rt.source, warning: "not scanned yet" },
       platform: "صفقات المتداولين الرابحة",
       host: "railway",
     });
@@ -196,7 +200,7 @@ export default async (request, context) => {
       const store = rt.getPaperStore();
       if (!store) return json(200, legacyPerformanceBody({ paper: { available: false, error: "database unavailable" } }));
       try {
-        const report = await buildReport({ store, env: rt.ctx });
+        const report = await buildReport({ store, env: rt.paperEnv, market });
         const a = report.allTime;
         return json(200, legacyPerformanceBody({
           total: a.count.issued,
@@ -215,12 +219,18 @@ export default async (request, context) => {
         return json(200, legacyPerformanceBody({ paper: { available: false, error: String(err.message || err).slice(0, 200) } }));
       }
     }
+    if (path === "/api/paper/legacy") {
+      const store=rt.getPaperStore();
+      if (!store) return json(503,{ok:false,error:"database unavailable"});
+      const report=await buildReport({store,env:rt.ctx});
+      return json(200,{...report,legacy:true,readOnly:true,note:"Legacy spot-price simulations; SHORT records are not futures. Not included in the new market journals."});
+    }
     if (path === "/api/paper" || path === "/api/paper/status") {
       const store = rt.getPaperStore();
       if (!store) return json(503, { ok: false, demo: true, error: "paper journal database unavailable", detail: rt.paperStoreError() });
       const day = url.searchParams.get("day") || undefined;
       if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(400, { ok: false, error: "day must be YYYY-MM-DD (Asia/Dubai)" });
-      const report = await buildReport({ store, env: rt.ctx, day });
+      const report = await buildReport({ store, env: rt.paperEnv, market, day });
       return json(200, {
         ok: true,
         deployContext: rt.ctx,
@@ -238,14 +248,14 @@ export default async (request, context) => {
     if (path === "/api/paper/activate" && request.method === "POST") {
       const store = rt.getPaperStore();
       if (!store) return json(503, { ok: false, error: "paper journal database unavailable" });
-      const st = await store.activate(rt.ctx, Date.now());
-      return json(200, { ok: true, env: rt.ctx, activatedAt: new Date(st.activatedAt).toISOString(), startDayDubai: dubaiDay(st.activatedAt) });
+      const st = await store.activate(rt.paperEnv, Date.now());
+      return json(200, { ok: true, env: rt.paperEnv, market, activatedAt: new Date(st.activatedAt).toISOString(), startDayDubai: dubaiDay(st.activatedAt) });
     }
     if (path === "/api/paper/tick" && request.method === "POST") {
       // Manual, bounded, lease-protected tick (same code path the scheduled monitor uses).
       const store = rt.getPaperStore();
       if (!store) return json(503, { ok: false, error: "paper journal database unavailable" });
-      const result = await runTick({ store, env: rt.ctx, getSignals: () => getFreshCache(), fetch1m: rt.fetch1m, fetch1s: rt.fetch1s, owner: `manual-${Date.now()}` });
+      const result = await runTick({ store, env: rt.paperEnv, market, getSignals: () => getFreshCache(), fetch1m: rt.fetch1m, fetch1s: rt.fetch1s, owner: `manual-${Date.now()}` });
       return json(200, { ok: true, trigger: "manual", ...result });
     }
     if (path === "/api/forex") {
@@ -259,12 +269,17 @@ export default async (request, context) => {
       const interval = url.searchParams.get("interval") || "15m";
       const limit = Math.min(120, Number(url.searchParams.get("limit") || 80));
       if (!symbol) return json(400, { ok: false, error: "symbol required" });
-      const candles = await binance.klines(symbol, interval, limit);
+      if (!/^[A-Z0-9]{2,30}$/.test(symbol) || !["1m","3m","5m","15m","30m","1h","2h","4h","6h","8h","12h","1d"].includes(interval) || !Number.isInteger(limit) || limit < 1) return json(400,{ok:false,error:"Invalid candle parameters"});
+      const cache = await getFreshCache();
+      if (!cache.dataHealth?.ok) return json(503,{ok:false,market,error:cache.dataHealth?.warning});
+      if (!(cache.tickers || []).some(t => t.symbol === symbol)) return json(400,{ok:false,error:"Instrument not in current market universe"});
+      const candles = await rt.provider.klines(symbol, interval, limit);
       return json(200, {
         symbol,
         interval,
         candles,
-        source: "binance-data-api",
+        source: rt.source,
+        market,
         fetchedAt: new Date().toISOString(),
       });
     }

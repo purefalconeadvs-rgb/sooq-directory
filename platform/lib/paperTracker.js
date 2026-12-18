@@ -21,18 +21,21 @@ const TRACKER_LIMITS = Object.freeze({
   staleAfterMs: 20 * 60 * 1000, // a live trade not observed for this long is flagged stale
 });
 
-const ACCEPTED_SOURCES = new Set(["binance-data-api"]);
+const ACCEPTED_SOURCES = new Set(["binance-data-api", "binance-usdm-futures"]);
 
 function tradeIdFor(env, signalId) {
   return crypto.createHash("sha256").update(`${env}|${signalId}`).digest("hex").slice(0, 32);
 }
 
 /** Pure: decide whether a signal may be journaled. Returns {ok, reason}. */
-function eligibility(signal, { now, activatedAt }) {
+function eligibility(signal, { now, activatedAt, market = "spot" }) {
   if (!signal || typeof signal !== "object") return { ok: false, reason: "invalid" };
   if (signal.side !== "LONG" && signal.side !== "SHORT") return { ok: false, reason: "not_actionable" };
   if (isExcludedRow(signal)) return { ok: false, reason: "non_directional_pair" };
   if (!ACCEPTED_SOURCES.has(signal.dataSource)) return { ok: false, reason: "unsupported_source" };
+  if ((signal.tradeType || "spot") !== market) return {ok:false, reason:"wrong_market"};
+  if (market === "spot" && signal.side === "SHORT") return {ok:false, reason:"spot_short_forbidden"};
+  if (signal.dataSource !== (market === "futures" ? "binance-usdm-futures" : "binance-data-api")) return {ok:false, reason:"wrong_market_source"};
   if (signal.allowSynthetic === true || signal.synthetic === true) return { ok: false, reason: "synthetic" };
   const issued = Date.parse(signal.issuedAt);
   const expires = Date.parse(signal.expiresAt);
@@ -87,7 +90,7 @@ function tradeFromSignal(signal, { env, now, isTest = false }) {
       entryRule: "limit at signal entryPrice; fill when a later 1m candle trades through it",
       stopRule: "initial stop unchanged",
       expiryRule: "pending → expired at expiresAt; open → time exit at first price after expiresAt",
-      shortNote: signal.side === "SHORT" ? "short simulated on spot price; margin/futures borrow & funding not modelled" : null,
+      shortNote: signal.tradeType === "futures" ? "Unleveraged notional futures simulation. Funding, margin, liquidation, spread and slippage are not modelled." : signal.side === "SHORT" ? "Legacy spot SHORT simulation; not a futures position" : null,
     },
     snapshot: {
       primaryTf: signal.primaryTf,
@@ -100,13 +103,13 @@ function tradeFromSignal(signal, { env, now, isTest = false }) {
   };
 }
 
-async function captureSignals({ store, env, signals, now, activatedAt, isTest = false }) {
+async function captureSignals({ store, env, signals, now, activatedAt, market = "spot", isTest = false }) {
   const stats = { considered: 0, inserted: 0, skipped: {} };
   const bump = (r) => (stats.skipped[r] = (stats.skipped[r] || 0) + 1);
   const live = await store.liveSymbols(env);
   for (const s of signals || []) {
     stats.considered++;
-    const el = eligibility(s, { now, activatedAt });
+    const el = eligibility(s, { now, activatedAt, market });
     if (!el.ok) {
       bump(el.reason);
       continue;
@@ -128,7 +131,7 @@ async function captureSignals({ store, env, signals, now, activatedAt, isTest = 
  * Follow live trades. fetch1m(symbol, startMs, endMs) and fetch1s(symbol, startMs, endMs) return
  * candle arrays (real exchange data in production; fixtures in unit tests).
  */
-async function monitorLive({ store, env, now, fetch1m, fetch1s }) {
+async function monitorLive({ store, env, now, fetch1m, fetch1s, market = "spot" }) {
   const stats = { live: 0, advanced: 0, events: 0, fetchErrors: 0, conflicts: 0, fineFetches: 0, gapMinutes: 0, stale: 0, skippedForTime: 0 };
   const trades = await store.listLive(env, TRACKER_LIMITS.maxLiveTradesPerTick);
   stats.live = trades.length;
@@ -140,6 +143,9 @@ async function monitorLive({ store, env, now, fetch1m, fetch1s }) {
     if (Date.now() > deadline) {
       stats.skippedForTime++;
       return;
+    }
+    if ((t.marketType || "spot") !== market || t.source !== (market === "futures" ? "binance-usdm-futures" : "binance-data-api")) {
+      stats.fetchErrors++; errors.push('Stored trade provenance does not match market'); return;
     }
     let candles;
     try {
@@ -174,7 +180,7 @@ async function monitorLive({ store, env, now, fetch1m, fetch1s }) {
  * One bounded tick: lease → (optional) capture from a fresh scan → monitor → status.
  * getSignals(): Promise<{opportunities, updatedAt}> — the current scan (cached ≤5 min or fresh).
  */
-async function runTick({ store, env, now = Date.now(), getSignals, fetch1m, fetch1s, owner, isTest = false }) {
+async function runTick({ store, env, now = Date.now(), getSignals, fetch1m, fetch1s, owner, market = "spot", isTest = false }) {
   owner = owner || crypto.randomUUID();
   const st = await store.getState(env);
   if (!st?.activatedAt) {
@@ -188,14 +194,15 @@ async function runTick({ store, env, now = Date.now(), getSignals, fetch1m, fetc
   try {
     try {
       const scan = await getSignals();
+      if (scan?.dataHealth?.ok === false) throw Error(scan.dataHealth.warning || 'Market unavailable');
       scannedAt = scan?.updatedAt ? Date.parse(scan.updatedAt) : null;
-      result.capture = await captureSignals({ store, env, signals: scan?.opportunities || [], now: Date.now(), activatedAt: st.activatedAt, isTest });
+      result.capture = await captureSignals({ store, env, signals: scan?.opportunities || [], now: Date.now(), activatedAt: st.activatedAt, market, isTest });
       result.scanCoverage = scan?.coverage ? { eligible: scan.coverage.eligible, analyzed: scan.coverage.analyzed, analyzedOk: scan.coverage.analyzedOk } : null;
     } catch (err) {
       status = "partial";
       result.errors.push(`scan: ${String(err.message || err).slice(0, 200)}`);
     }
-    const mon = await monitorLive({ store, env, now: Date.now(), fetch1m, fetch1s });
+    const mon = await monitorLive({ store, env, now: Date.now(), fetch1m, fetch1s, market });
     result.monitor = mon.stats;
     if (mon.errors.length) {
       status = "partial";
@@ -343,6 +350,8 @@ function publicTrade(t, events) {
     ambiguous: !!t.ambiguous,
     gapMinutes: t.gapMinutes || 0,
     isTest: !!t.isTest,
+    legacySpotShort: t.marketType !== "futures" && t.side === "SHORT",
+    assumptions: t.assumptions,
     activationDayDubai: dubaiDay(t.activatedAt),
     events: (events || [])
       .filter((e) => e.tradeId === t.id)
@@ -351,7 +360,7 @@ function publicTrade(t, events) {
   };
 }
 
-async function buildReport({ store, env, day, now = Date.now() }) {
+async function buildReport({ store, env, day, market = "spot", now = Date.now() }) {
   const state = await store.getState(env);
   const selectedDay = day || dubaiDay(now);
   const bounds = dubaiDayBounds(selectedDay);
@@ -365,6 +374,7 @@ async function buildReport({ store, env, day, now = Date.now() }) {
   const staleLive = live.filter((t) => now - (t.lastObservedAt || t.activatedAt) > TRACKER_LIMITS.staleAfterMs).length;
   return {
     demo: true,
+    market,
     label: { ar: "ديمو – تداول تجريبي، لا أموال حقيقية", en: "Demo – paper trading, no real money" },
     env,
     timezone: "Asia/Dubai (UTC+4, no DST)",
@@ -394,9 +404,9 @@ async function buildReport({ store, env, day, now = Date.now() }) {
       stop: "Initial stop unchanged; after SL the remaining size is closed and unhit targets are not counted.",
       expiry: "Signal expiresAt (4h after issue). Unfilled → expired/missed. Open → time exit at the first observed price after expiry.",
       ambiguity: "If one 1m candle touches several levels, real 1s candles decide the order; if still ambiguous, SL is assumed first and TP is not counted in the fill candle (flagged).",
-      fees: "0.10% per side on traded notional (Binance spot base taker). Spread, slippage, partial fills and queue position are NOT modelled.",
-      short: "SHORT is simulated on the spot price series; real execution needs margin/futures (borrow/funding not modelled).",
-      dataSource: "Binance spot public klines (data-api.binance.vision), 1m and 1s.",
+      fees: "Simulation assumption: 0.10% per side on notional in both markets; NOT a quoted account fee. Funding, leverage, margin, liquidation, spread, slippage, partial fills and queue position are NOT modelled.",
+      short: market === "futures" ? "LONG/SHORT on real futures candles, unleveraged notional. No funding, margin or liquidation modelling." : "Cash spot LONG only. Bearish signals are AVOID; no spot short positions.",
+      dataSource: market === "futures" ? "Binance USD-M perpetual futures /fapi/v1/klines, 1m. No 1s data: ambiguous bars use conservative stop-first resolution." : "Binance spot public klines (data-api.binance.vision), 1m and 1s.",
     },
   };
 }

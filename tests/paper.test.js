@@ -183,7 +183,7 @@ test("capture dedup: same signal twice and second signal for a live symbol are n
   await store.activate("test", T0 - 3600_000);
   const a = await T.captureSignals({ store, env: "test", signals: [signal(), signal()], now: NOW_CAPTURE, activatedAt: T0 - 3600_000, isTest: true });
   assert.equal(a.inserted, 1);
-  const b = await T.captureSignals({ store, env: "test", signals: [signal({ id: "BTCUSDT-new", side: "SHORT" }), signal({ id: "WAIT1", side: "WAIT" })], now: NOW_CAPTURE, activatedAt: T0 - 3600_000, isTest: true });
+  const b = await T.captureSignals({ store, env: "test", signals: [signal({ id: "BTCUSDT-new", side: "LONG" }), signal({ id: "WAIT1", side: "WAIT" })], now: NOW_CAPTURE, activatedAt: T0 - 3600_000, isTest: true });
   assert.equal(b.inserted, 0);
   assert.equal(b.skipped.live_duplicate_symbol, 1);
   assert.equal(b.skipped.not_actionable, 1);

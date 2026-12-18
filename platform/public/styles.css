@@ -54,3 +54,5 @@ h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.35}h2{font-size:1.25rem}h3{font-size:
 .assumption-list{display:grid;gap:6px;padding-inline-start:20px;line-height:1.6;font-size:.88rem;color:var(--muted)}
 .forex-block{display:grid;gap:12px;padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}.forex-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.pill-off{font-size:.8rem;padding:3px 10px;border-radius:999px;border:1px solid var(--red);color:var(--red)}
 .coverage-line{font-size:.8rem;margin:8px 0 4px;overflow-wrap:anywhere}
+
+.market-switch{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px}.market-switch .chip{min-height:44px;flex:1;white-space:normal}.market-switch .active{border-color:var(--accent,#45d8ad);background:rgba(69,216,173,.15)}#market-description,#market-unavailable{overflow-wrap:anywhere;margin-bottom:16px}#market-unavailable{border-color:#dca35c;color:#dca35c}
