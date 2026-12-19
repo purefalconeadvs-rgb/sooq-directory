@@ -32,7 +32,7 @@ function reason(s,scan){
 }
 function enter(p,s,now){
  const futures=s.tradeType==='futures';
- if(futures&&(!(s.score>=.8)||!s.confirmation?.checks||s.confirmation.checks.length!==2||now-s.confirmation.end>=900000))return false;
+ if((!futures&&s.side!=='LONG')||s.confirmation?.market!==s.tradeType||!(s.score>=.8)||!s.confirmation?.checks||s.confirmation.checks.length!==2||!(now>=s.confirmation.end&&now-s.confirmation.end<900000))return false;
  const d=direction(s),leverage=futures?10:1, price=s.currentPrice*(1+d*slip);
  const dist=d*(price-s.stopPrice);
  if(p.active.length>=4||pause(p,now)||p.active.some(t=>t.base===s.baseAsset)||
@@ -50,7 +50,7 @@ function enter(p,s,now){
   start:now,cursor:Math.ceil((now+1)/minute)*minute,leverage,size,price,stop:s.stopPrice,
   targets:[first,s.takeProfit2,s.takeProfit3],atr:s.indicators.atr,left:1,hits:0,
   net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow.pressure};
- if(futures){t.rules='F4';t.confirmation=s.confirmation;}
+ t.rules=futures?'F4':'S4';t.confirmation=s.confirmation;
  book(p,t,-t.fees,now);p.active.push(t);return true;
 }
 function advance(p,t,b,rates=[]){
@@ -105,13 +105,13 @@ async function cycle(p,runtimes,now=Date.now()){
  for(const t of p.active){
   if(t.left&&t.cursor+minute<=now)throw Error('missing minute');
  }
- const picks=[];let btc;
+ const picks=[];const refs={};
  for(const rt of runtimes){
   const scan=await rt.getFreshCache();
   if(!scan.dataHealth?.ok){skip('offline');continue;}
-  if(rt.market==='futures')btc=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
+  refs[rt.market]=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
   for(const s of scan.active){
-   if((s.tradeType==='futures'?!(s.score>=.8):Math.round(s.score*100)<80)||!['USDT','USDC'].includes(s.quoteAsset))continue;
+   if(!(s.score>=.8)||!['USDT','USDC'].includes(s.quoteAsset))continue;
    const why=reason(s,scan);
    if(why){skip(why);continue;}
    picks.push({...s});
@@ -128,9 +128,9 @@ async function cycle(p,runtimes,now=Date.now()){
     if(!(a.sumOpenInterest>0&&Number(b.sumOpenInterest)>Number(a.sumOpenInterest)&&b.timestamp-a.timestamp===300000&&Math.abs(Date.now()-b.timestamp)<900000))throw Error();
     s.oi=b.sumOpenInterest/a.sumOpenInterest-1;
    }catch{skip('oi');continue;}
-   s.confirmation=await confirm(s);
-   if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
   }
+  s.confirmation=await confirm(s);
+  if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
   try{
    const endpoint=s.tradeType==='futures'?url+'/fapi/v1/ticker/bookTicker':'https://data-api.binance.vision/api/v3/ticker/bookTicker';
    const quote=await fetchJson(endpoint+'?symbol='+encodeURIComponent(s.symbol));
@@ -142,19 +142,20 @@ async function cycle(p,runtimes,now=Date.now()){
   if(!(Math.abs(at-Date.parse(s.currentPriceAt))<360000&&at-Date.parse(s.signalCandleAt)<1020000)){skip('stale');continue;}
   if(enter(p,s,at))p.seen[key]=s.signalCandleAt;else skip('risk');
  }
- const ref=runtimes.find(rt=>rt.market==='futures');
- if(ref){
-
-  const probe=btc?.flow?await confirm({...btc,side:btc.flow.close>btc.flow.open?'LONG':'SHORT'}):null;
-  p.feeds=probe?(probe.available||[!!probe.checks||probe.error==='divergence',!!probe.checks||probe.error==='divergence']):[false,false];
- }
+ p.marketFeeds={};
+ await Promise.all(runtimes.map(async ({market})=>{
+  const btc=refs[market];
+  const probe=btc?.flow?await confirm({...btc,tradeType:market,side:btc.flow.close>btc.flow.open?'LONG':'SHORT'}):null;
+  const both=!!probe?.checks||probe?.error==='divergence';
+  p.marketFeeds[market]=probe?.available||[both,both];
+ }));
  p.last=Date.now();p.skipped=skipped;
  return p;
 }
 function report(p,market){
  const open=p.active.filter(t=>t.market===market),closed=p.closed.filter(t=>t.market===market);
  const unreal=t=>direction(t)*t.size*t.left*(t.mark/t.price-1);
- return {feeds:p.feeds,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
+ return {feeds:p.marketFeeds?.[market]??(market==="futures"?p.feeds:null),feedMarket:p.marketFeeds?.[market]?market:null,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
  paused:pause(p,Date.now()),count:closed.length,net:closed.reduce((n,t)=>n+t.net,0),
  history:['LONG','SHORT'].map(side=>{const a=closed.filter(t=>t.side===side);return {side,n:a.length,rate:a.length>=30?a.filter(t=>t.net>0).length/a.length:null};})};
 }
