@@ -1,6 +1,7 @@
 'use strict';
 const {fetchJson}=require('./binance');
 const {dubaiDay}=require('./paperTracker');
+const {confirm}=require('./confirmation');
 const fee=.001, slip=.0005, minute=60000;
 const direction=s=>s.side==='LONG'?1:-1;
 const metrics=()=>({cash:1000,active:[],closed:[],days:{},last:0,seen:{}});
@@ -30,20 +31,26 @@ function reason(s,scan){
  return null;
 }
 function enter(p,s,now){
- const d=direction(s),leverage=s.tradeType==='futures'?5:1, price=s.currentPrice*(1+d*slip);
+ const futures=s.tradeType==='futures';
+ if(futures&&(!(s.score>=.8)||!s.confirmation?.checks||s.confirmation.checks.length!==2||now-s.confirmation.end>=900000))return false;
+ const d=direction(s),leverage=futures?10:1, price=s.currentPrice*(1+d*slip);
  const dist=d*(price-s.stopPrice);
  if(p.active.length>=4||pause(p,now)||p.active.some(t=>t.base===s.baseAsset)||
   p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<3600000)||
   !(dist>0)||Math.abs(s.currentPrice-s.entryPrice)>.25*Math.abs(s.entryPrice-s.stopPrice)||
   !(d*(s.takeProfit1-price)>price*2*(fee+slip)))return false;
+ const first=futures?price+(s.takeProfit1-price)*.5:s.takeProfit1;
+ // Keep enough room for entry and both exits if the remainder stops at entry.
+ if(futures && d*(first-price)<price*.0055)return false;
  const loss=d*(price-s.stopPrice*(1-d*slip))/price+fee*(1+s.stopPrice*(1-d*slip)/price);
  const available=p.cash-p.active.reduce((n,t)=>n+t.size*t.left/t.leverage,0);
  const size=Math.min(100*leverage,10/loss,available/(1/leverage+fee));
  if(!(size>1))return false;
  const t={market:s.tradeType,symbol:s.symbol,base:s.baseAsset,side:s.side,score:Math.round(s.score*100),
   start:now,cursor:Math.ceil((now+1)/minute)*minute,leverage,size,price,stop:s.stopPrice,
-  targets:[s.takeProfit1,s.takeProfit2,s.takeProfit3],atr:s.indicators.atr,left:1,hits:0,
+  targets:[first,s.takeProfit2,s.takeProfit3],atr:s.indicators.atr,left:1,hits:0,
   net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow.pressure};
+ if(futures){t.rules='F4';t.confirmation=s.confirmation;}
  book(p,t,-t.fees,now);p.active.push(t);return true;
 }
 function advance(p,t,b,rates=[]){
@@ -65,11 +72,11 @@ function advance(p,t,b,rates=[]){
  else if(d*(extreme-t.stop)<=0)exit(d*(b.open-t.stop)<0?b.open:t.stop,t.left,'stop');
  else{
   while(t.hits<3&&d*((d>0?b.high:b.low)-t.targets[t.hits])>=0){
-   exit(t.targets[t.hits],[.4,.3,.3][t.hits],'target');t.hits++;
+   exit(t.targets[t.hits],(t.rules==='F4'?[.5,.25,.25]:[.4,.3,.3])[t.hits],'target');t.hits++;
   }
   // Stop changes apply only to subsequent candles.
   if(t.hits){
-   const protect=t.price*(1+d*fee)/(1-d*fee)/(1-d*slip);
+   const protect=t.rules==='F4'?t.price:t.price*(1+d*fee)/(1-d*fee)/(1-d*slip);
    t.stop=d*Math.max(d*t.stop,d*protect,t.hits>=2?d*b.close-t.atr:-Infinity);
   }
  }
@@ -98,12 +105,13 @@ async function cycle(p,runtimes,now=Date.now()){
  for(const t of p.active){
   if(t.left&&t.cursor+minute<=now)throw Error('missing minute');
  }
- const picks=[];
+ const picks=[];let btc;
  for(const rt of runtimes){
   const scan=await rt.getFreshCache();
   if(!scan.dataHealth?.ok){skip('offline');continue;}
+  if(rt.market==='futures')btc=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
   for(const s of scan.active){
-   if(Math.round(s.score*100)<80||!['USDT','USDC'].includes(s.quoteAsset))continue;
+   if((s.tradeType==='futures'?!(s.score>=.8):Math.round(s.score*100)<80)||!['USDT','USDC'].includes(s.quoteAsset))continue;
    const why=reason(s,scan);
    if(why){skip(why);continue;}
    picks.push({...s});
@@ -120,6 +128,8 @@ async function cycle(p,runtimes,now=Date.now()){
     if(!(a.sumOpenInterest>0&&Number(b.sumOpenInterest)>Number(a.sumOpenInterest)&&b.timestamp-a.timestamp===300000&&Math.abs(Date.now()-b.timestamp)<900000))throw Error();
     s.oi=b.sumOpenInterest/a.sumOpenInterest-1;
    }catch{skip('oi');continue;}
+   s.confirmation=await confirm(s);
+   if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
   }
   try{
    const endpoint=s.tradeType==='futures'?url+'/fapi/v1/ticker/bookTicker':'https://data-api.binance.vision/api/v3/ticker/bookTicker';
@@ -132,13 +142,19 @@ async function cycle(p,runtimes,now=Date.now()){
   if(!(Math.abs(at-Date.parse(s.currentPriceAt))<360000&&at-Date.parse(s.signalCandleAt)<1020000)){skip('stale');continue;}
   if(enter(p,s,at))p.seen[key]=s.signalCandleAt;else skip('risk');
  }
+ const ref=runtimes.find(rt=>rt.market==='futures');
+ if(ref){
+
+  const probe=btc?.flow?await confirm({...btc,side:btc.flow.close>btc.flow.open?'LONG':'SHORT'}):null;
+  p.feeds=probe?(probe.available||[!!probe.checks||probe.error==='divergence',!!probe.checks||probe.error==='divergence']):[false,false];
+ }
  p.last=Date.now();p.skipped=skipped;
  return p;
 }
 function report(p,market){
  const open=p.active.filter(t=>t.market===market),closed=p.closed.filter(t=>t.market===market);
  const unreal=t=>direction(t)*t.size*t.left*(t.mark/t.price-1);
- return {last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
+ return {feeds:p.feeds,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
  paused:pause(p,Date.now()),count:closed.length,net:closed.reduce((n,t)=>n+t.net,0),
  history:['LONG','SHORT'].map(side=>{const a=closed.filter(t=>t.side===side);return {side,n:a.length,rate:a.length>=30?a.filter(t=>t.net>0).length/a.length:null};})};
 }

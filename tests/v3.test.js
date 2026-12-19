@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {enter,advance,report,metrics,pause,reason}=require('../platform/lib/v3');
-const signal=(side='LONG')=>({symbol:'ETHUSDT',baseAsset:'ETH',tradeType:'futures',side,score:.81,currentPrice:100,entryPrice:100,stopPrice:side==='LONG'?95:105,takeProfit1:side==='LONG'?105:95,takeProfit2:109,takeProfit3:113,indicators:{atr:2,rsi:42,volumeRatio:2},flow:{pressure:-.5,open:101,previous:101,close:100,high:102,floor:102},usdVolume24h:2e7,funding:{available:true,lastFundingRate:0}});
+const signal=(side='LONG')=>({symbol:'ETHUSDT',baseAsset:'ETH',tradeType:'futures',side,score:.81,confirmation:{end:0,checks:[{},{}]},currentPrice:100,entryPrice:100,stopPrice:side==='LONG'?95:105,takeProfit1:side==='LONG'?105:95,takeProfit2:109,takeProfit3:113,indicators:{atr:2,rsi:42,volumeRatio:2},flow:{pressure:-.5,open:101,previous:101,close:100,high:102,floor:102},usdVolume24h:2e7,funding:{available:true,lastFundingRate:0}});
 const bar=(t,high,low,close=100)=>({openTime:t.cursor,closeTime:t.cursor+59999,open:100,high,low,close});
 test('risk sizing includes execution costs on either side',()=>{
  for(const side of ['LONG','SHORT']){
@@ -12,7 +12,7 @@ test('funding once, partial targets, trailing and fees',()=>{
  const p=metrics();enter(p,signal(),1);const t=p.active[0];
  advance(p,t,bar(t,110,99,109),[{fundingTime:t.cursor,fundingRate:.001,markPrice:100}]);
  assert.ok(t.funding<0&&t.stop===107&&t.hits===2);
- assert.ok(Math.abs(t.left-.3)<1e-8);assert.throws(()=>advance(p,t,{...bar(t,109,108),openTime:1}));
+ assert.ok(Math.abs(t.left-.25)<1e-8);assert.throws(()=>advance(p,t,{...bar(t,109,108),openTime:1}));
 });
 test('shared limits, spot and history thresholds',()=>{
  const p=metrics();for(let n=0;n<4;n++)assert.ok(enter(p,{...signal(),tradeType:'spot',baseAsset:String(n)},1));
@@ -23,4 +23,26 @@ test('shared limits, spot and history thresholds',()=>{
 test('short requires breakdown and retest',()=>{
  const s=signal('SHORT'),scan={opportunities:[{symbol:'BTCUSDT',indicators:{htfBias:'SHORT'}}],tickers:[{change24h:-1}]};
  assert.equal(reason(s,scan),null);s.flow.high=101;assert.equal(reason(s,scan),'retest');
+});
+const {confirm}=require('../platform/lib/confirmation');
+test('two matching closed external candles required alongside primary',async()=>{
+ const end=1800000,s={...signal(),quoteAsset:'USDT',signalCandleAt:new Date(end-1).toISOString(),flow:{open:99,close:100}};
+ const check=(close,flag)=>confirm(s,async u=>u.includes('bybit')?{retCode:0,result:{symbol:s.symbol,category:'linear',list:[[900000,99,101,98,100,10]]}}:{code:'0',data:[[900000,99,101,98,close,10,1,1,flag]]},end+1);
+ assert.equal((await check(100,'1')).checks.length,2);
+ assert.equal((await check(98,'1')).error,'divergence');
+ assert.equal((await check(100,'0')).error,'missing');
+ assert.equal((await confirm(s,async()=>{throw Error()},end+1)).error,'missing');
+});
+test('strict threshold, 10x and half exit move stop to fill on both sides',()=>{
+ for(const side of ['LONG','SHORT']){
+ const p=metrics(),s=signal(side);
+ if(side==='SHORT')Object.assign(s,{takeProfit2:91,takeProfit3:87});
+ assert.equal(enter(p,{...s,score:.799},1),false);
+ assert.equal(enter(p,{...s,confirmation:null},1),false);
+ assert.ok(enter(p,{...s,score:.8},1));
+ const t=p.active[0];assert.equal(t.leverage,10);
+ assert.equal(t.targets[0],(t.price+s.takeProfit1)/2);
+ advance(p,t,bar(t,103,97));assert.equal(t.left,.5);assert.equal(t.stop,t.price);
+ advance(p,t,bar(t,101,99));assert.equal(t.left,0);
+ }
 });
