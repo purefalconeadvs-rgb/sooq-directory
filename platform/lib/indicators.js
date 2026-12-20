@@ -152,7 +152,8 @@ function candlePatterns(candles) {
     patterns.push("bearish_engulfing");
   }
   if (body(c) / Math.max(c.high - c.low, 1e-12) < 0.15) patterns.push("doji");
-  if (bull(c) && c.low < b.low && c.close > b.close && bear(b)) patterns.push("hammer_like");
+  if (bull(c) && c.low < b.low && c.close > b.close && bear(b) &&
+      c.open - c.low >= 2 * body(c) && c.high - c.close <= body(c)) patterns.push("hammer_like");
   if (a && b && c) {
     /* keep patterns list short and evidence-based */
   }

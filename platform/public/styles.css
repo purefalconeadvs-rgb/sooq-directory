@@ -112,3 +112,42 @@ time { font-variant-numeric:tabular-nums; white-space:nowrap; unicode-bidi:isola
 .journal-warning { border-inline-start:3px solid var(--amber); padding:7px 12px; color:var(--amber); font-size:.85rem; line-height:1.6 }
 .signal-reference { display:flex; align-items:center; gap:10px; font-size:.83rem; color:var(--muted) }
 .signal-reference bdi { color:var(--ink); font:500 .84rem var(--mono) }
+
+/* Screening and the recorded paper assessment at each entry. */
+.candidate-side { color:var(--muted); background:var(--panel-2) }
+.card:not(.filled-signal) .score-track i { background:var(--muted) }
+.radar-screen { flex-basis:100% }
+.signal-assessment,.evidence-strip,.evidence-brief,.evidence-side header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px }
+.assessment-badge { color:var(--amber); background:color-mix(in srgb,var(--amber) 9%,transparent); padding:3px 9px; border-radius:8px; font-size:.78rem; font-weight:650 }
+.assessment-badge.assessed,.sample-status.assessed { color:var(--accent); background:var(--accent-soft) }
+#v3 { scroll-margin-top:105px }
+.evidence-strip { padding:9px 13px; margin:9px 0; border-radius:12px; background:var(--panel); border:1px solid var(--line); gap:8px 22px }
+.evidence-link { font-size:.9rem; font-weight:650; color:var(--accent); padding:6px 0; min-height:38px }
+.evidence-link:hover { text-decoration:underline }
+.evidence-brief { font-size:.87rem }
+.sample-count { font:600 .89rem var(--mono) }
+.sample-status { color:var(--amber); font-size:.8rem; padding:2px 8px; background:var(--panel-2); border-radius:6px }
+.evidence-panel,.exhaustion-panel { display:grid; gap:10px; padding:14px 16px; background:var(--input); border:1px solid var(--line); border-radius:14px; min-width:0; margin:4px 0 }
+#v3 .evidence-panel h3,#v3 .exhaustion-panel h3 { margin:0; font-size:1.08rem }
+.evidence-sides { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr)); gap:10px }
+.evidence-side { display:grid; align-content:start; gap:10px; padding:13px 15px; border-radius:10px; background:var(--panel) }
+.evidence-side .sample-count { margin-inline-start:auto }
+.evidence-side progress { display:block; appearance:none; width:100%; height:5px; border-radius:8px; overflow:hidden; background:var(--line); border:0; accent-color:var(--accent) }
+.evidence-side progress::-webkit-progress-bar { background:var(--line) }
+.evidence-side progress::-webkit-progress-value { background:var(--accent) }
+.evidence-side progress::-moz-progress-bar { background:var(--accent) }
+.evidence-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:8px; margin:0 }
+.evidence-stats dt { color:var(--muted); font-size:.8rem }
+.evidence-stats dd { margin:0; font:600 .98rem var(--mono); overflow-wrap:anywhere }
+.comparison-row { display:grid; grid-template-columns:1.5fr .75fr .75fr 1fr 1fr; align-items:center; gap:8px; font-size:.87rem; padding:6px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.comparison-row > :not(:first-child) { text-align:center }
+.comparison-row bdi { font-family:var(--mono) }
+.comparison-head { color:var(--muted); font-size:.81rem }
+@media(max-width:600px) {
+  .evidence-strip { gap:6px }
+  .evidence-link { text-align:start; flex-basis:100% }
+  .evidence-brief { flex:1 0 100% }
+  .evidence-brief .sample-status { margin-inline-start:auto }
+  .evidence-panel,.exhaustion-panel,.evidence-side { padding:12px }
+  .comparison-row { grid-template-columns:1.15fr .65fr .6fr 1fr 1fr; gap:4px; font-size:.76rem }
+}

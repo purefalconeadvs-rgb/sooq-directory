@@ -6,6 +6,8 @@ const { runScan, sanitizeCache, CACHE_SCHEMA_VERSION } = require('./scan');
 const { createSqlStore } = require('./paperStore');
 const { buildRadar } = require('./analyze');
 const CACHE_MAX_AGE_MS = 300000;
+const BAR_MS = 15 * 60000;
+const sameCandle = (asOf, now) => asOf <= now && Math.floor(asOf / BAR_MS) === Math.floor(now / BAR_MS);
 function normalizeContext(raw) {
  const c=String(raw||'').trim();return c.replace(/[^a-z0-9-]/gi,'').slice(0,40)||'unknown';
 }
@@ -22,17 +24,27 @@ function createRuntime(contextName, deps={}) {
  async function saveCache(c){memory=c;try{await blob().setJSON('dashboard',c);}catch{console.warn('Market cache write unavailable',market);}}
  const exchangeCache={get:async()=>{try{return await blob().get('exchange-info',{type:'json'});}catch{return null;}},set:v=>blob().setJSON('exchange-info',v)};
  async function refresh(){
-  const scan=await (deps.runScan || runScan)({exchangeCache,market,provider});
-  const cache={...scan,market,source:spec.source,listings:[],marketsAvailability:unavailableMarkets(),allowSynthetic:false,
+  // Never commit a pre-close snapshot as a post-close scan. All callers share this retry.
+  let scan, asOf;
+  for(let attempt=0;attempt<2;attempt++){
+   const started=Date.now();
+   scan=await (deps.runScan || runScan)({exchangeCache,market,provider});
+   asOf=scan.asOf ?? new Date(started).toISOString();
+   if(sameCandle(Date.parse(asOf),Date.now()))break;
+   if(attempt)throw Error('Market snapshot expired during refresh');
+  }
+  const cache={...scan,asOf,market,source:spec.source,listings:[],marketsAvailability:unavailableMarkets(),allowSynthetic:false,
    dataHealth:{ok:scan.opportunities.length>0,source:spec.source,market,lagMs:scan.lagMs,warning:scan.opportunities.length===0?'No instruments could be analysed':scan.coverage.analysisFailed||scan.coverage.skippedForTimeBudget?'Partial market scan':null,coverage:scan.coverage},
    error:null,platformName:'صفقات المتداولين الرابحة',deployContext:ctx};
   await saveCache(cache);return cache;
  }
  async function getFreshCache(force=false){
-  const old=await loadCache();const age=old?.updatedAt?Date.now()-Date.parse(old.updatedAt):Infinity;
+  const old=await loadCache(), now=Date.now();
+  const asOf=Date.parse(old?.asOf ?? old?.updatedAt);
   const valid=old?.schemaVersion===CACHE_SCHEMA_VERSION && old.market===market && old.source===spec.source;
   // All callers (UI, API and monitor) share one scan; force cannot bypass outage backoff.
-  if(valid && (Date.now()<Math.max(retryAfter,old.retryAfter||0)||age<(force?60000:CACHE_MAX_AGE_MS)))return sanitizeCache(old,market);
+  if(valid && !old.dataHealth?.ok && now<Math.max(retryAfter,old.retryAfter||0))return sanitizeCache(old,market);
+  if(valid && sameCandle(asOf,now) && now-asOf<(force?60000:CACHE_MAX_AGE_MS))return sanitizeCache(old,market);
   if(inFlight)return inFlight;
   inFlight=(async()=>{try{return sanitizeCache(await refresh(),market);}catch(err){
    retryAfter=Date.now()+CACHE_MAX_AGE_MS;

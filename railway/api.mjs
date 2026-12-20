@@ -3,7 +3,7 @@ import { getStore, getDatabase } from "./storage.mjs";
 
 const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
-const { screened } = require("../platform/lib/screened.js");
+const { screened, qualifiedSignals, eligibleSignal } = require("../platform/lib/screened.js");
 import {readV3} from "./v3.mjs";
 async function dashboard(rt,force=false) {
   const [cache,journal]=await Promise.all([rt.getFreshCache(force),readV3(rt.ctx,rt.market)]);
@@ -17,7 +17,7 @@ const { runTick, buildReport, dubaiDay } = require("../platform/lib/paperTracker
 const { forexStatus } = require("../platform/lib/forex.js");
 
 const runtimes = new Map();
-function runtimeFor(context, market) {
+export function runtimeFor(context, market) {
   const ctx = context?.deploy?.context || process.env["CONTEXT"] || "unknown";
   const key = `${ctx}:${market}`;
   if (!runtimes.has(key)) runtimes.set(key, createRuntime(ctx, { getStore, getDatabase, market }));
@@ -85,7 +85,9 @@ function assistantReply(question, lang, cache) {
   let symbol = symbolMatch ? symbolMatch[0] : null;
   if (symbol && !symbol.endsWith("USDT") && symbol.length <= 5) symbol = `${symbol}USDT`;
   const pool = [...(cache.opportunities || [])];
-  let hit = symbol ? pool.find((o) => o.symbol === symbol) : pool.find(o=>o.selection?.status==="entered") || pool.find(o=>o.selection);
+  const now=Date.now();
+  const eligible=o=>cache.dataHealth?.ok===true&&o.tradeType===cache.market&&eligibleSignal(o,now);
+  const hit = symbol ? pool.find((o) => o.symbol === symbol) : pool.find(eligible) || pool.find(o=>o.selection?.status==="entered") || pool.find(o=>o.selection);
   if (!hit) {
     return {
       ok: true,
@@ -97,14 +99,14 @@ function assistantReply(question, lang, cache) {
       dataUpdatedAt: cache.updatedAt,
     };
   }
-  const entered=hit.selection?.status==="entered";
+  const entered=eligible(hit);
   const score=Math.floor(hit.score*10000)/100;
   const answer=lang==="en"
     ? (entered ? `${hit.symbol} · Simulated ${hit.side} · Entry ${hit.entryPrice} · Stop ${hit.stopPrice} · Target ${hit.target}`
-      : `${hit.symbol} · No active simulated entry for this signal. Screening score ${score}/100.`)
+      : `${hit.symbol} · No fresh entry passed the internal test. Screening score ${score}/100.`)
     : (entered ? `${hit.symbol} · ${hit.side==='LONG'?'شراء':'بيع'} تجريبي · الدخول ${hit.entryPrice} · الوقف ${hit.stopPrice} · الهدف ${hit.target}`
-      : `${hit.symbol} · لا يوجد دخول تجريبي مفتوح لهذه الإشارة. درجة الفحص ${score} من 100.`);
-  return {ok:true,grounded:true,symbol:hit.symbol,answer,signal:hit};
+      : `${hit.symbol} · لا يوجد دخول جديد اجتاز التقييم الداخلي. درجة الفحص ${score} من 100.`);
+  return {ok:true,grounded:true,symbol:hit.symbol,answer,paperOnly:true,signal:entered?hit:null};
 }
 
 export default async (request, context) => {
@@ -175,7 +177,7 @@ export default async (request, context) => {
   try {
     if (path === "/api/dashboard" || path === "/api/signals") {
       const cache = await dashboard(rt,url.searchParams.get("refresh") === "1");
-      return json(200, cache);
+      return json(200, path==="/api/signals" ? qualifiedSignals(cache) : cache);
     }
     if (path === "/api/radar") {
       const cache = await dashboard(rt);

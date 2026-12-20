@@ -4,7 +4,7 @@
     ar: {
       brand: "صفقات المتداولين الرابحة",
       openingPlatform: "جارٍ فتح المنصة…",
-      dataConnection: "اتصال البيانات", connecting: "جارٍ الاتصال", marketOverview: "نظرة عامة على السوق", overviewPending: "تُعرض ملخصات السوق عند اكتمال تحديث البيانات.", marketAverage: "متوسط الحركة خلال 24 ساعة", searchSymbol: "ابحث عن عملة", allOpportunities: "جميع الفرص", technicalDetails: "التفاصيل التقنية", priceLevels: "مستويات الأسعار — ليست شموعاً تاريخية", currentPrice: "السعر الحالي", scoreGrade: "درجة الإشارة", risk: "المخاطر", sourceLive: "تم تحديث البيانات", sourceWarn: "تحذير في البيانات", refreshFailed: "تعذر تحديث البيانات", loading: "جارٍ تحميل البيانات…", noAlerts: "لا توجد تنبيهات حالياً", emptyOpps: "لا توجد فرص مطابقة للفلاتر الحالية.", emptyMarkets: "لا توجد بيانات أسعار متاحة.", emptyAssistant: "اكتب اسم العملة أو سؤالك لعرض تحليل البيانات المتوفرة.", scoreNote: "تحقّق من حالة الفحص لكل إشارة. الدرجة تقيس قوة الإشارة ولا تمثل احتمال الربح.",
+      dataConnection: "اتصال البيانات", connecting: "جارٍ الاتصال", marketOverview: "نظرة عامة على السوق", overviewPending: "تُعرض ملخصات السوق عند اكتمال تحديث البيانات.", marketAverage: "متوسط الحركة خلال 24 ساعة", searchSymbol: "ابحث عن عملة", allOpportunities: "جميع الفرص", technicalDetails: "التفاصيل التقنية", priceLevels: "مستويات الأسعار — ليست شموعاً تاريخية", currentPrice: "السعر الحالي", scoreGrade: "درجة الإشارة", risk: "المخاطر", sourceLive: "تم تحديث البيانات", sourceWarn: "تحذير في البيانات", refreshFailed: "تعذر تحديث البيانات", loading: "جارٍ تحميل البيانات…", noAlerts: "لا توجد تنبيهات حالياً", emptyOpps: "لا توجد فرص مطابقة للفلاتر الحالية.", emptyMarkets: "لا توجد بيانات أسعار متاحة.", emptyAssistant: "اكتب اسم العملة أو سؤالك لعرض تحليل البيانات المتوفرة.", scoreNote: "الدرجة تقيس قوة الإشارة ولا تمثل احتمال الربح. مستويات الدخول تخص المحاكاة فقط.",
       issuedUae: "صدور الإشارة بتوقيت الإمارات",
       comparisonTitle: "سجلات المقارنة بالقواعد السابقة · V2 وV1",
       comparisonNote: "هذا الأرشيف مغلق أمام الصفقات الجديدة. يخص اختيار اليوم والدرجة سجلات المقارنة فقط.",
@@ -25,9 +25,9 @@
       navSettings: "الإعدادات",
       viewTable: "جدول",
       viewCards: "بطاقات",
-      statActive: "فرص أولية",
+      statActive: "دخول تجريبي في هذا المسح",
       statWait: "انتظار",
-      statTop: "أقوى درجة",
+      statTop: "أعلى درجة دخول في المسح",
       statSource: "السوق",
       colSymbol: "الأصل",
       colSide: "الاتجاه",
@@ -38,7 +38,7 @@
       colPrice: "السعر",
       colVol: "الحجم",
       radarTitle: "رادار السوق الذكي",
-      radarTop: "أقوى الفرص",
+      radarTop: "الإشارات وحالة الفحص",
       radarVol: "حجم غير معتاد",
       radarMovers: "الأكثر حركة",
       askPlaceholder: "اسأل عن BTCUSDT أو أقوى فرصة",
@@ -52,8 +52,8 @@
       long: "شراء",
       short: "بيع",
       wait: "انتظار",
-      filterLong: "شراء",
-      filterShort: "بيع",
+      filterLong: "اتجاه صاعد",
+      filterShort: "اتجاه هابط",
       filterWait: "انتظار",
       filterCrypto: "كريبتو",
       filterHigh: "مخاطرة عالية",
@@ -64,7 +64,7 @@
     en: {
       brand: "Winning Traders Deals",
       openingPlatform: "Opening platform…",
-      dataConnection: "Data connection", connecting: "Connecting", marketOverview: "Market overview", overviewPending: "Market summaries appear after the data refresh.", marketAverage: "Average 24h change", searchSymbol: "Search assets", allOpportunities: "All opportunities", technicalDetails: "Technical details", priceLevels: "Price levels — not historical candles", currentPrice: "Current price", scoreGrade: "Signal score", risk: "Risk", sourceLive: "Data updated", sourceWarn: "Data warning", refreshFailed: "Refresh failed", loading: "Loading data…", noAlerts: "No alerts at the moment", emptyOpps: "No opportunities match the current filters.", emptyMarkets: "No market prices available.", emptyAssistant: "Enter an asset or question to analyze the available data.", scoreNote: "Check each signal’s screening status. The score indicates strength, not win probability.",
+      dataConnection: "Data connection", connecting: "Connecting", marketOverview: "Market overview", overviewPending: "Market summaries appear after the data refresh.", marketAverage: "Average 24h change", searchSymbol: "Search assets", allOpportunities: "All opportunities", technicalDetails: "Technical details", priceLevels: "Price levels — not historical candles", currentPrice: "Current price", scoreGrade: "Signal score", risk: "Risk", sourceLive: "Data updated", sourceWarn: "Data warning", refreshFailed: "Refresh failed", loading: "Loading data…", noAlerts: "No alerts at the moment", emptyOpps: "No opportunities match the current filters.", emptyMarkets: "No market prices available.", emptyAssistant: "Enter an asset or question to analyze the available data.", scoreNote: "Scores measure signal strength. They do not predict win probability. Entry levels are for paper trading only.",
       issuedUae: "Signal issued (UAE)",
       comparisonTitle: "Legacy comparison journals · V2 and V1",
       comparisonNote: "This archive accepts no new positions. Date and score filters apply only to these journals.",
@@ -85,9 +85,9 @@
       navSettings: "Settings",
       viewTable: "Table",
       viewCards: "Cards",
-      statActive: "Candidates",
+      statActive: "Paper entries this scan",
       statWait: "Waiting",
-      statTop: "Top score",
+      statTop: "Top entry score this scan",
       statSource: "Market",
       colSymbol: "Symbol",
       colSide: "Side",
@@ -98,7 +98,7 @@
       colPrice: "Price",
       colVol: "Volume",
       radarTitle: "Smart market radar",
-      radarTop: "Top opportunities",
+      radarTop: "Signals and screening",
       radarVol: "Unusual volume",
       radarMovers: "Top movers",
       askPlaceholder: "Ask about BTCUSDT or top opportunity",
@@ -112,8 +112,8 @@
       long: "Long",
       short: "Short",
       wait: "Wait",
-      filterLong: "Long",
-      filterShort: "Short",
+      filterLong: "Bullish",
+      filterShort: "Bearish",
       filterWait: "Wait",
       filterCrypto: "Crypto",
       filterHigh: "High risk",
@@ -310,16 +310,21 @@
     applyGate();
   }
 
+  function signalRank(o) {
+    if (isEntered(o)) return o.selection.qualifiedAtEntry === true ? 0 : 1;
+    if (hasFill(o)) return 2;
+    return o.selection?.status === "pending" ? 3 : 4;
+  }
   function rankedOpportunities() {
-    const rank = o => o.selection?.status === "entered" ? 0 : o.selection?.status === "closed" ? 1 : 2;
-    return [...(state.data?.opportunities || state.data?.strong || [])].sort((a,b) => rank(a) - rank(b));
+    return [...(state.data?.opportunities || state.data?.strong || [])].sort((a,b) => signalRank(a) - signalRank(b));
   }
   function filteredOpps() {
     const list = rankedOpportunities();
     return list.filter((o) => {
       if (state.query && !String(o.symbol || "").toUpperCase().includes(state.query)) return false;
       if (state.filter === "all") return true;
-      if (state.filter === "entered") return o.selection?.status === "entered";
+      if (state.filter === "entered") return isEntered(o);
+      if (state.filter === "qualified") return isEntered(o) && o.selection.qualifiedAtEntry === true;
       if (state.filter === "LONG" || state.filter === "SHORT" || state.filter === "AVOID" || state.filter === "WAIT") return o.side === state.filter;
       if (state.filter === "crypto") return o.market === "crypto";
       if (state.filter === "high") return o.riskLevel === "high";
@@ -332,7 +337,8 @@
   function renderFilters() {
     const items = [
       ["all", t("all")],
-      ["entered", L("دخلت المحاكاة", "Simulated entries")],
+      ["qualified", L("اجتازت التقييم عند الدخول", "Passed at entry")],
+      ["entered", L("دخول تجريبي في المسح", "Paper entries in scan")],
       ["LONG", t("filterLong")],
       [state.market === "spot" ? "AVOID" : "SHORT", state.market === "spot" ? (state.lang === "ar" ? "تجنّب" : "Avoid") : t("filterShort")],
       ["WAIT", t("filterWait")],
@@ -356,8 +362,14 @@
   const gradeLabel = (o) => grade(o) == null ? "—" : String(grade(o)) + "/100";
   const rr = (v) => v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "—";
   const riskLabel = (v) => ({high: t("filterHigh"), medium: t("filterMed"), low: t("filterLow")}[v] || "—");
-  const hasFill = o => ["entered", "closed"].includes(o.selection?.status)
+  const hasFill = o => ["LONG","SHORT"].includes(o.side) && ["entered", "closed"].includes(o.selection?.status)
     && [o.entryPrice, o.target, o.stopPrice].every(v => Number.isFinite(v) && v > 0);
+  const isEntered = o => hasFill(o) && o.selection.status === "entered";
+  function signalDirection(o) {
+    if (!hasFill(o) && o.side === "LONG") return L("صاعد", "Bullish");
+    if (!hasFill(o) && o.side === "SHORT") return L("هابط", "Bearish");
+    return sideLabel(o.side);
+  }
   function signalReference(o) {
     const known = Number.isFinite(o.signalPrice);
     return `<span class="signal-reference">${known ? L("سعر إغلاق الإشارة", "Signal close") : t("currentPrice")} <bdi dir="ltr">${fmt(known ? o.signalPrice : o.currentPrice)}</bdi></span>`;
@@ -367,10 +379,10 @@
     const levels = [[t("colEntry"), fmt(o.entryPrice), ""], [t("colTarget"), fmt(o.target), "profit"],
       [t("colStop"), fmt(o.stopPrice), "stop"], [t("colRR"), rr(o.riskReward), ""]];
     const levelCells = levels.map(([name, value, cls]) => `<div class="level-cell ${cls}"><span>${escapeHtml(name)}</span><div class="level-value">${value}</div></div>`).join("");
-    return `<article class="card">
+    return `<article class="card${hasFill(o) ? " filled-signal" : ""}">
       <div class="card-top">
         <div class="asset-identity"><span class="asset-icon" aria-hidden="true">${escapeHtml(symbol.replace(/USDT$/,"").slice(0,3))}</span><div><h3>${escapeHtml(symbol)}</h3><div class="meta-line">${escapeHtml("STMR")} · ${marketLabel()}</div></div></div>
-        <span class="side ${sideClass(o.side)}">${sideLabel(o.side)}</span>
+        <span class="side ${hasFill(o) ? sideClass(o.side) : "candidate-side"}">${signalDirection(o)}</span>
       </div>
       <div class="signal-info">${selectionHtml(o)}<div class="meta-line">${issuedLine(o.issuedAt)}</div></div>
       <div class="asset-price"><div><div class="asset-price-label">${t("currentPrice")}</div><div class="price-amount">${fmt(o.currentPrice)}</div></div><span class="change-badge ${color}">${fmtPct(o.change24h)}</span></div>
@@ -392,7 +404,7 @@
   function renderLists() {
     const list = filteredOpps();
     const all = rankedOpportunities();
-    const active = all.filter(o => ["LONG","SHORT"].includes(o.side));
+    const active = all.filter(isEntered);
     const waiting = all.filter(o => o.side === "WAIT" || o.side === "AVOID");
     const grades = active.map(grade).filter(v=>v!=null);
     els.statActive.textContent = state.data ? String(active.length) : "—";
@@ -414,7 +426,7 @@
           <td><strong>${escapeHtml(o.symbol)}</strong></td>
           <td>${timeStamp(o.issuedAt)}</td>
           <td>${selectionHtml(o)}</td>
-          <td class="${sideClass(o.side)}">${sideLabel(o.side)}</td>
+          <td class="${hasFill(o) ? sideClass(o.side) : "candidate-side"}">${signalDirection(o)}</td>
           ${hasFill(o) ? `<td class="mono">${fmt(o.entryPrice)}</td>
           <td class="mono">${fmt(o.target)}</td>
           <td class="mono">${fmt(o.stopPrice)}</td>
@@ -452,17 +464,24 @@
 
   function renderRadar() {
     const r = state.radar;
-    if (!r) {els.radarBias.textContent=t("loading");return;}
+    if (!r) {
+      els.radarBias.textContent=t("loading");
+      [els.radarTop,els.radarVol,els.radarMovers,els.heatmap].forEach(el => el.replaceChildren());
+      document.getElementById("market-average").textContent = document.getElementById("market-bias").textContent = "—";
+      document.getElementById("overview-summary").textContent = t("overviewPending");
+      return;
+    }
     const avg = document.getElementById("market-average");
     avg.textContent = fmtPct(r.avgChange24h);
     avg.classList.toggle("up", Number(r.avgChange24h)>0);
     avg.classList.toggle("down", Number(r.avgChange24h)<0);
-    document.getElementById("market-bias").textContent = r.marketBias || "—";
-    document.getElementById("overview-summary").textContent = state.lang==="ar" ? `يعرض هذا القسم فرصًا أولية. تجد الصفقات التي اجتازت فحوص الدخول في قسم الأداء.` : "These are preliminary candidates. Performance lists simulated trades that passed entry checks.";
+    const bias = lbl({risk_on:["إقبال على المخاطرة","Risk on"], risk_off:["عزوف عن المخاطرة","Risk off"], neutral:["محايد","Neutral"]},r.marketBias);
+    document.getElementById("market-bias").textContent = bias;
+    document.getElementById("overview-summary").textContent = L("الأرقام تخص المسح الأخير. تتابع المحاكاة الصفقات المفتوحة من المسوحات السابقة حتى الإغلاق. راجع تقييم الإشارات في الأداء.", "These figures cover the latest scan. Earlier paper trades remain tracked until they close. See Performance for the signal assessment.");
     els.radarBias.textContent =
       state.lang === "ar"
-        ? `حالة السوق: ${r.marketBias} · متوسط 24س ${fmtPct(r.avgChange24h)} · انتظار ${r.waitingCount}`
-        : `Bias: ${r.marketBias} · avg 24h ${fmtPct(r.avgChange24h)} · waiting ${r.waitingCount}`;
+        ? `حالة السوق: ${bias} · متوسط 24س ${fmtPct(r.avgChange24h)} · انتظار ${r.waitingCount ?? "—"}`
+        : `Bias: ${bias} · avg 24h ${fmtPct(r.avgChange24h)} · waiting ${r.waitingCount ?? "—"}`;
     els.heatmap.innerHTML = (r.heatmap || [])
       .map((h) => {
         const ch = Number(h.change24h) || 0;
@@ -474,9 +493,9 @@
       })
       .join("");
     const mini = (arr, signal = false) =>
-      (arr || [])
+      (signal ? [...(arr || [])].sort((a,b)=>signalRank(a)-signalRank(b)) : (arr || []))
         .slice(0, 6)
-        .map((o) => `<div class="radar-mini"><strong>${escapeHtml(o.symbol)}</strong><span class="mono ${Number(o.change24h)>0?"up":Number(o.change24h)<0?"down":""}">${fmtPct(o.change24h)}</span><span class="mono">${fmt(o.currentPrice ?? o.lastPrice)}</span>${signal ? `<div class="meta-line">${issuedLine(o.issuedAt)}</div>` : ""}</div>`)
+        .map((o) => `<div class="radar-mini"><strong>${escapeHtml(o.symbol)}</strong><span class="mono ${Number(o.change24h)>0?"up":Number(o.change24h)<0?"down":""}">${fmtPct(o.change24h)}</span><span class="mono">${fmt(o.currentPrice ?? o.lastPrice)}</span>${signal ? `<div class="radar-screen">${selectionHtml(o)}</div><div class="meta-line">${issuedLine(o.issuedAt)}</div>` : ""}</div>`)
         .join("") || "—";
     els.radarTop.innerHTML = mini(r.topOpportunities, true);
     els.radarVol.innerHTML = mini(r.unusualVolume, true);
@@ -601,7 +620,7 @@
           const evs = (t.events || []).map((e) => `<li><span class="mono">${escapeHtml(dubaiTime(e.at))}</span> · <strong>${escapeHtml(lbl(EVENT_LABEL, /^tp[123]$/.test(e.type) ? "partial" : e.type))}</strong>${e.price != null ? ` @ <span class="mono">${fmt(e.price)}</span>` : ""}${e.fraction != null && e.type !== "fill" ? ` · ${(e.fraction * 100).toFixed(0)}%` : ""}${e.netPct != null ? ` · ${L("صافي", "net")} <span class="mono">${signed(e.netPct, 3, "%")}</span>` : ""}${e.resolution ? ` · <span class="muted mono">${escapeHtml(e.resolution)}</span>` : ""}${e.type === "gap" && e.detail?.missingMinutes ? ` · ${escapeHtml(e.detail.missingMinutes)} ${L("دقيقة", "min")}` : ""}</li>`).join("");
           const res = t.status === "open" ? `${L("غير محقق", "unrealized")} ${signed(t.unrealizedGrossPct, 2, "%")}` : `${L("صافي محقق", "net realized")} ${signed(t.realizedNetPct, 2, "%")}`;
           return `<article class="paper-trade">
-            <header><strong>${escapeHtml(t.symbol)}</strong><span class="side-tag ${sideClass(t.side)}">${escapeHtml(sideLabel(t.side))}</span><span class="status-tag status-${escapeHtml(t.status)}">${escapeHtml(lbl(STATUS_LABEL, t.status))}${t.outcome ? " · " + escapeHtml(lbl(OUTCOME_LABEL, t.outcome)) : ""}</span>${t.ambiguous ? `<span class="status-tag warn">${L("ترتيب غامض", "ambiguous")}</span>` : ""}${t.gapMinutes ? `<span class="status-tag warn">${L("فجوة", "gap")} ${escapeHtml(t.gapMinutes)}m</span>` : ""}${t.isTest ? `<span class="status-tag warn">TEST</span>` : ""}</header>
+            <header><strong>${escapeHtml(t.symbol)}</strong>${assessmentBadge(false)}<span class="side-tag ${sideClass(t.side)}">${escapeHtml(sideLabel(t.side))}</span><span class="status-tag status-${escapeHtml(t.status)}">${escapeHtml(lbl(STATUS_LABEL, t.status))}${t.outcome ? " · " + escapeHtml(lbl(OUTCOME_LABEL, t.outcome)) : ""}</span>${t.ambiguous ? `<span class="status-tag warn">${L("ترتيب غامض", "ambiguous")}</span>` : ""}${t.gapMinutes ? `<span class="status-tag warn">${L("فجوة", "gap")} ${escapeHtml(t.gapMinutes)}m</span>` : ""}${t.isTest ? `<span class="status-tag warn">TEST</span>` : ""}</header>
             ${tradeTimes(t.issuedAt, t.filledAt, t.exitAt, t.status)}
             <div class="meta-line">${L("الحجم التجريبي","Simulated size")}: ${fmt(t.assumptions?.notionalUsd)}$ · ${L("الدرجة","Score")}: ${gradeLabel(t)}</div><div class="paper-levels mono"><span>${L("دخول", "Entry")} ${fmt(t.entry)}</span><span>SL ${fmt(t.stop)}</span><span>${L("قواعد خروج سابقة", "Legacy exits")}</span></div>
             <div class="meta-line">${L("التفعيل", "Activated")}: ${escapeHtml(dubaiTime(t.activatedAt))} · ${L("الصلاحية حتى", "Expires")}: ${escapeHtml(dubaiTime(t.expiresAt))} · ${escapeHtml(res)}</div>
@@ -618,7 +637,7 @@
   }
 
   const ruleLabel = version => !version || version === "legacy" ? L("قبل ترقيم القواعد", "Unversioned") : escapeHtml(version);
-  const amount = value => `<bdi dir="ltr">${signed(value, 2, "$")}</bdi>`;
+  const amount = value => Number.isFinite(value) ? `<bdi dir="ltr">${signed(value, 2, "$")}</bdi>` : "—";
   const netColor = value => value > 0 ? "up" : value < 0 ? "down" : "";
 
   function rulesBreakdown(rows) {
@@ -632,10 +651,16 @@
         </section>`).join("")}</div>`;
   }
 
-  const currentVersion = market => market === "futures" ? "F6" : "S6";
-  const singleTarget = trade => trade.rules === currentVersion(trade.market) && trade.targets?.length === 1;
+  const currentVersion = market => market === "futures" ? "F7" : "S7";
+  const isCurrentTrade = trade => trade.rules === currentVersion(trade.market) && trade.targets?.length === 1;
+  const assessmentLabel = passed => passed === true
+    ? L("اجتازت التقييم التجريبي", "Passed the paper assessment") : L("تجربة فقط", "Paper only");
+  const assessmentBadge = passed => `<span title="${L("حالة التقييم عند الدخول", "Assessment at entry")}" class="assessment-badge${passed === true ? " assessed" : ""}">${assessmentLabel(passed)}</span>`;
   function v3Trade(trade) {
-    const single = singleTarget(trade);
+    const single = trade.targets?.length === 1;
+    const current = isCurrentTrade(trade);
+    const score = Number.isFinite(trade.rawScore) ? gradeLabel({score:trade.rawScore})
+      : Number.isFinite(trade.score) ? trade.score + "/100" : "—";
     const floating = (trade.side === "LONG" ? 1 : -1) * trade.size * trade.left * (trade.mark / trade.price - 1);
     const status = trade.exit != null ? "closed" : "open";
     const reasons = {stop: ["تفعيل الوقف", "Stop triggered"], target: ["تحقق الهدف", "Target reached"], time: ["انتهاء المدة", "Time limit"]};
@@ -649,11 +674,12 @@
     return `<article class="paper-trade">
       <header>
         <strong dir="ltr">${escapeHtml(trade.symbol)}</strong>
+        ${assessmentBadge(current && trade.qualifiedAtEntry)}
         <span class="side-tag ${sideClass(trade.side)}">${sideLabel(trade.side)}</span>
         <span class="status-tag status-${status}">${lbl(STATUS_LABEL, status)}</span>
         <span>${ruleLabel(trade.rules)}</span>
-        ${single ? "" : `<span class="muted">${L("خروج جزئي بالقواعد السابقة", "Legacy partial exits")}</span>`}
-        <bdi dir="ltr">${escapeHtml(trade.score)}/100</bdi>
+        ${current ? "" : `<span class="muted">${single ? L("هدف واحد سابق", "Earlier single target") : L("خروج جزئي بالقواعد السابقة", "Legacy partial exits")}</span>`}
+        <bdi dir="ltr">${score}</bdi>
         <strong class="row-net ${netColor(trade.net)}">${L("الصافي المحقق", "Realized net")} ${amount(trade.net)}</strong>
       </header>
       ${tradeTimes(trade.issuedAt, trade.start, trade.exit, status)}
@@ -671,6 +697,8 @@
       </div>
       <details class="execution-details"><summary>${L("تفاصيل التنفيذ والتكاليف", "Execution and costs")}</summary>
       <div class="trade-facts">
+        ${Number.isFinite(trade.entryDelayMs) ? `<span class="entry-delay">${L("من إغلاق الشمعة إلى الدخول", "Candle close to fill")} <bdi dir="ltr">${(trade.entryDelayMs/1000).toFixed(1)}</bdi> ${L("ثانية", "s")}</span>` : ""}
+        ${current && trade.market === "futures" ? `<span class="exhaustion-note">${L("اختبار تجنّب مطاردة السعر", "No-chasing test")} · ${trade.exhaustion === true ? L("كانت ستُستبعد", "Would be excluded") : trade.exhaustion === false ? L("كانت ستبقى", "Would be kept") : L("غير محسوم", "Unknown")}</span>` : ""}
         ${depthNote}
         ${single && Number.isFinite(trade.plannedLoss) ? `<span>${L("المخاطرة المخططة قبل التمويل والفجوات", "Planned risk before funding and gaps")} <bdi dir="ltr">$${trade.plannedLoss.toFixed(2)}</bdi></span>` : ""}
         <span>${L("حجم الصفقة", "Initial size")} <bdi dir="ltr">$${fmt(trade.size, 2)}</bdi></span>
@@ -683,6 +711,9 @@
 
   function screeningReason(reason) {
     const labels = {
+      late: ["تأخر الدخول", "Late entry"], invalidated: ["فقدت الإشارة شروطها قبل الدخول", "Signal invalidated before entry"],
+      history_missing: ["سجل الأسعار غير مكتمل", "Incomplete price history"], duplicate: ["إشارة مكررة", "Duplicate signal"],
+      unsynced: ["اختلاف توقيت البيانات", "Unsynchronised data"],
       market: ["اتجاه السوق", "Market direction"], liquidity: ["السيولة أو التذبذب", "Liquidity or volatility"],
       flow: ["ضغط التداول", "Trade flow"], resistance: ["زخم أو مقاومة", "Momentum or resistance"],
       retest: ["تأكيد الكسر", "Breakdown check"], funding: ["التمويل", "Funding"], oi: ["العقود المفتوحة", "Open interest"],
@@ -707,7 +738,8 @@
       pending: L("بانتظار الفحص", "Awaiting review"),
       rejected: L("مستبعدة", "Rejected")
     };
-    if (!decision || !Object.hasOwn(labels, decision.status)) {
+    if (!decision || !Object.hasOwn(labels, decision.status) ||
+        (["entered", "closed"].includes(decision.status) && !hasFill(o))) {
       return {status:"candidate", label:["LONG", "SHORT"].includes(o.side) ? L("فرصة أولية", "Candidate") : L("دون دخول", "No entry")};
     }
     const reason = decision.status === "rejected" && decision.reason ? " · " + screeningReason(decision.reason) : "";
@@ -716,7 +748,7 @@
 
   function selectionHtml(o) {
     const {status, label} = selectionInfo(o);
-    return `<span class="selection selection-${status}">${escapeHtml(label)}</span>${o.selection?.at ? `<div class="meta-line">${L("القرار بتوقيت الإمارات", "Decision (UAE)")} ${timeStamp(o.selection.at)}</div>` : ""}`;
+    return `<div class="signal-assessment"><span class="selection selection-${status}">${escapeHtml(label)}</span>${hasFill(o) ? assessmentBadge(o.selection.qualifiedAtEntry) : ""}</div>${o.selection?.at ? `<div class="meta-line">${L("القرار بتوقيت الإمارات", "Decision (UAE)")} ${timeStamp(o.selection.at)}</div>` : ""}`;
   }
 
   function screeningSummary(skipped) {
@@ -729,11 +761,92 @@
     return `<p class="muted">${L("أسباب الاستبعاد في آخر دورة","Exclusions in the last scan")} · ${[...totals].map(([label,n])=>label+" ("+n+")").join(" · ")}</p>`;
   }
 
+  function assessmentReason(row) {
+    const labels = {
+      sample: ["العينة غير مكتملة", "Collecting trades"],
+      uncertain: ["توقيت دخول غير مؤكد", "Uncertain entry timing"],
+      net: ["صافي العينة غير موجب", "Sample net is not positive"],
+      outlier: ["النتيجة تعتمد على أفضل صفقة", "Result depends on the best trade"],
+      unstable: ["الربح غير ثابت بين النصفين", "Inconsistent across both halves"],
+    };
+    if (row.qualified === true) return L("اجتاز الاختبار الداخلي", "Passed internal test");
+    return Object.hasOwn(labels,row.reason) ? L(...labels[row.reason]) : L("لم يجتز التقييم", "Assessment pending");
+  }
+
+  function evidenceView(report, market, compact = false) {
+    const title = L("تقييم الإشارات", "Signal assessment");
+    const sides = market === "spot" ? ["LONG"] : ["LONG","SHORT"];
+    const rows = sides.map(side => {
+      const row = report.evidence?.find(x => x.side === side);
+      const label = sideLabel(side);
+      if (!row || !Number.isInteger(row.n) || !(row.minimum > 0))
+        return `<div class="muted">${label} · ${L("التقييم غير متاح", "Assessment unavailable")}</div>`;
+      const status = assessmentReason(row);
+      const sample = `<bdi class="sample-count" dir="ltr">${row.n}/${row.minimum}</bdi>`;
+      const tag = `<span class="sample-status${row.qualified === true ? " assessed" : ""}">${status}</span>`;
+      if (compact) return `<div class="evidence-brief" data-side="${side}"><strong>${label}</strong>${sample}${tag}</div>`;
+      const total = (caption,value,show = true) => {
+        const known = row.n > 0 && show && Number.isFinite(value);
+        return `<div><dt>${caption}</dt><dd class="${known ? netColor(value) : ""}">${known ? amount(value) : "—"}</dd></div>`;
+      };
+      return `<article class="evidence-side" data-side="${side}">
+        <header><strong>${label}</strong>${tag}${sample}</header>
+        <progress value="${row.n}" max="${row.minimum}" aria-label="${label} · ${L("حجم العينة", "Sample size")}"></progress>
+        ${row.n > 0 ? `<dl class="evidence-stats">
+          ${total(L("صافي العينة", "Sample net"),row.net)}
+          ${total(L("دون أفضل صفقة", "Excluding best trade"),row.withoutBest,row.n > 1)}
+          ${total(L("النصف الأول", "First half"),row.firstHalf,row.n > 1)}
+          ${total(L("النصف الثاني", "Second half"),row.secondHalf,row.n > 1)}
+        </dl>
+        <p class="muted">${L("صفقات رابحة", "Profitable trades")} ${escapeHtml(row.wins)} · ${L("صفقات غير مؤكدة", "Uncertain trades")} ${escapeHtml(row.uncertain)}</p>`
+        : `<p class="muted">${L("بانتظار أول إغلاق بهذا الاتجاه.", "Awaiting the first close on this side.")}</p>`}
+      </article>`;
+    }).join("");
+    if (compact) return `<div class="evidence-strip">
+      <button type="button" class="evidence-link">${title} <span aria-hidden="true">${L("←","→")}</span></button>
+      ${rows}
+    </div>`;
+    return `<section class="evidence-panel">
+      <h3>${title} · <bdi>${currentVersion(market)}</bdi></h3>
+      <p class="muted">${L("يُقيَّم كل اتجاه على آخر 30 صفقة محاكاة مغلقة في هذا السوق والإصدار. تحتفظ كل صفقة بحالة التقييم عند دخولها.", "Each side uses the latest 30 closed paper trades for this market and version. Each trade keeps its assessment at entry.")}</p>
+      <div class="evidence-sides">${rows}</div>
+      <details class="execution-details"><summary>${L("شروط اجتياز التقييم", "How the assessment works")}</summary>
+        <p class="muted">${L("تحتاج العينة إلى 30 إغلاقًا بنتائج مؤكدة. يجب أن يكون الصافي موجبًا في كل نصف من 15 صفقة، وأن يظل صافي المجموعة موجبًا بعد استبعاد أفضل صفقة.", "The test needs 30 closes with reliable results. Each group of 15 must have positive net P/L. The full sample must also stay positive after removing its best trade.")}</p>
+      </details>
+      <p class="muted">${L("اجتياز الاختبار يخص المحاكاة فقط ولا يضمن الربح أو يشكّل توصية بالتداول.", "Passing the internal test applies only to this simulation. It offers no guarantee of profit or recommendation to trade.")}</p>
+    </section>`;
+  }
+
+  function comparisonView(comparison) {
+    const heading = L("ماذا لو تجنّبنا مطاردة السعر؟", "What if we avoided chasing price?");
+    if (!comparison?.kept || !comparison?.removed)
+      return `<section class="exhaustion-panel"><h3>${heading}</h3><p class="muted">${L("المقارنة غير متاحة حاليًا.", "Comparison unavailable.")}</p></section>`;
+    const row = (name,data) => `<div class="comparison-row">
+      <strong>${name}</strong>
+      <bdi dir="ltr">${escapeHtml(data.n)}</bdi>
+      <bdi dir="ltr">${escapeHtml(data.wins ?? "—")}</bdi>
+      <strong class="${netColor(data.net)}">${data.n > 0 && Number.isFinite(data.net) ? amount(data.net) : "—"}</strong>
+      <span>${data.n > 0 && Number.isFinite(data.drawdown) ? amount(-Math.abs(data.drawdown)) : "—"}</span>
+    </div>`;
+    return `<section class="exhaustion-panel">
+      <h3>${heading}</h3>
+      <p class="muted">${L("مقارنة افتراضية لصفقات العقود المغلقة على أساس استبعاد شموع استنفاد الزخم.", "Hypothetical comparison of closed futures trades with a filter for exhausted candles.")}</p>
+      <div class="comparison-row comparison-head">
+        <span>${L("المجموعة", "Group")}</span><span>${L("العدد", "Trades")}</span><span>${L("رابحة", "Wins")}</span>
+        <span>${L("الصافي", "Net")}</span><span>${L("أكبر تراجع", "Max drawdown")}</span>
+      </div>
+      ${row(L("قبل الاستبعاد", "Unfiltered"),comparison)}
+      ${row(L("بعد الاستبعاد", "Kept"),comparison.kept)}
+      ${row(L("المستبعدة", "Removed"),comparison.removed)}
+      <p class="muted">${L("يشمل الإجمالي صفقات غير مصنّفة عددها", "Unclassified trades included only in the total")} ${escapeHtml(comparison.unknown)} · ${L("نستخدم أسعار التنفيذ والأحجام المسجّلة دون إعادة دخول أو محاكاة محفظة مستقلة. لا تتغير أرصدة المحاكاة بهذه المقارنة.", "Recorded fills and sizes stay fixed. We do not model re-entry or a separate portfolio. This comparison has no impact on the simulated balance.")}</p>
+    </section>`;
+  }
+
   function v3Summary(r, market) {
     const version = currentVersion(market);
     const row = r.byRules?.find(item => item.rules === version);
-    const entries = r.open.filter(singleTarget), exits = r.closed.filter(singleTarget);
-    const legacy = [...r.open, ...r.closed].filter(trade => !singleTarget(trade));
+    const entries = r.open.filter(isCurrentTrade), exits = r.closed.filter(isCurrentTrade);
+    const legacy = [...r.open, ...r.closed].filter(trade => !isCurrentTrade(trade));
     const earlier = (r.byRules || []).filter(item => item.rules !== version);
     const metric = (label, value, cls = "") => `<div class="journal-metric"><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
     const group = (title, trades, empty) => `<section class="journal-group">
@@ -759,6 +872,7 @@
         <span class="muted">${L("آخر دورة بتوقيت الإمارات", "Last cycle (UAE)")} ${r.last ? timeStamp(r.last) : "—"}</span>
       </header>
       ${staleWarning(r.last)}
+      ${evidenceView(r,market)}
       ${r.paused ? `<p class="status-tag warn">${L("الدخول متوقف مؤقتًا", "Entries paused")}</p>` : ""}
       <div class="journal-metrics">
         ${metric(L("صافي المغلقة بعد التكاليف", "Closed net after costs"), row?.count ? amount(row.net) : "—", netColor(row?.net))}
@@ -770,18 +884,20 @@
       <p class="muted">${L("الأرقام أعلاه لصفقات", "Figures above cover")} ${version} ${L("فقط. يخرج كامل الحجم عند الهدف أو الوقف أو انتهاء المدة.", "only. The entire position exits at the target, stop or time limit.")}
       ${entries.length ? `${L("الصافي المحقق من المفتوحة", "Realized net on open positions")} ${amount(openNet)}` : ""}</p>
       <p class="muted">${L("المخاطرة المخططة حتى 5 دولارات للصفقة قبل التمويل وفجوات الأسعار. قد تتجاوز الخسارة هذا المبلغ. حد المدة 4 ساعات، ثم يتم الخروج مع أول افتتاح دقيقة متاح.", "Planned risk up to $5 per trade before funding and price gaps. Actual losses may be higher. The four-hour time limit triggers exit at the next available minute open.")}</p>
+      ${market === "futures" ? comparisonView(r.comparison) : ""}
       ${group(L("الصفقات المفتوحة", "Open trades"), entries, L("لا توجد صفقات مفتوحة بهذه القواعد.", "No open trades under these rules."))}
       ${group(L("الصفقات المغلقة", "Closed trades"), exits, row?.count ? L("لا توجد صفقات بهذه القواعد ضمن آخر الإغلاقات المعروضة.", "No matching trades in the latest closes.") : L("لم تُغلق أي صفقة بهذه القواعد بعد.", "No trades have closed under these rules yet."))}
       ${r.count > r.closed.length ? `<p class="muted">${L("يشمل الملخص كامل السجل، وتعرض القوائم آخر", "Totals use the full journal. Lists include the last")} ${r.closed.length} ${L("إغلاق في هذا السوق عبر جميع النسخ.", "closes across all versions in this market.")}</p>` : ""}
       ${screeningSummary(r.marketSkipped)}
       <details class="journal-fold"><summary>${L("قواعد الدخول واحتساب التكاليف", "Entry rules and costs")}</summary>
         <p>${L("يتطلب الدخول درجة 80 فأعلى وتوافق ثلاثة مصادر وفحص السيولة في كل دفتر ضمن 5 نقاط أساس من أفضل سعر لكل جانب. يستهدف النظام صافي عائد يساوي 1.25 ضعف المخاطرة المخططة قبل التمويل. الدرجة تقيس قوة الإشارة ولا تمثل احتمال الربح.", "Entry requires a score of at least 80, agreement across three sources and sufficient depth within 5 bps of the best price on each side of each book. The planned target is 1.25 times the risk after fees and slippage, before funding. The score measures signal strength, not win probability.")}</p>
+        <p>${L("تبدأ مهلة الدخول عند إغلاق شمعة الإشارة وتستمر أقل من دقيقتين. تُستبعد الإشارة إذا سبق أن لمس السعر الهدف أو الوقف أو تعذّر التحقق من حركة السعر قبل الدخول.", "The entry window closes two minutes after the signal candle closes. A prior target or stop touch, or an incomplete price history, rules out entry.")}</p>
         <p>${capital} ${L("تُحتسب رسوم 0.1% وانزلاق 0.05% لكل جانب. يُقاس العائد مقابل المخاطرة بعدهما وقبل التمويل. وقت الخروج تقديري بدقة دقيقة، ولا يسبق وقت الدخول.", "Each side incurs 0.1% fees and 0.05% slippage. Reward to risk accounts for both before funding. Exit times use minute resolution and cannot precede the fill.")}</p>
       </details>
       <p class="journal-equity">${L("قيمة المحفظة المشتركة لكل نسخ V3 في السوقين", "Combined equity across both markets and all V3 versions")} <strong><bdi dir="ltr">$${Number(r.equity).toFixed(2)} / $1,000</bdi></strong></p>
       ${earlier.length || legacy.length ? `<details class="journal-fold" id="legacy-v3">
         <summary>${L("صفقات V3 بالقواعد السابقة", "V3 trades under earlier rules")} · ${L("مفتوحة", "Open")} ${r.open.length - entries.length} · ${L("مغلقة", "Closed")} ${r.count - (row?.count ?? exits.length)}</summary>
-        <p class="muted">${L("احتفظت هذه الصفقات بقواعد الخروج الجزئي. نتائجها منفصلة عن ملخص الهدف الواحد.", "These positions retain their original partial exits. Their results are excluded from the single-target summary.")}</p>
+        <p class="muted">${L("يحتفظ كل إصدار بقواعد خروجه. استخدم S6 وF6 هدفًا واحدًا، والإصدارات الأقدم خروجًا جزئيًا. نتائج الأرشيف منفصلة عن الإصدار الحالي.", "Each version retains its exit rules. S6 and F6 used one target. Earlier versions used partial exits. The current summary excludes this archive.")}</p>
         ${rulesBreakdown(earlier)}
         <div class="paper-list">${legacy.map(v3Trade).join("")}</div>
       </details>` : ""}`;
@@ -801,11 +917,12 @@
     try {
       const r = await fetchJson("/api/v3-report");
       if (request !== journalRequest || market !== state.market || !state.authenticated) return;
-      const currentOpen = r.open.filter(singleTarget);
+      const currentOpen = r.open.filter(isCurrentTrade);
       overview.innerHTML = `<div class="section-heading"><h2>${L("صفقات المحاكاة المفتوحة", "Open simulated trades")} · ${currentVersion(market)} (${currentOpen.length})</h2>
         <span class="meta-line">${L("آخر دورة بتوقيت الإمارات", "Last cycle (UAE)")} ${r.last ? timeStamp(r.last) : "—"}</span></div>
         ${staleWarning(r.last)}
-        ${currentOpen.length ? `<div class="paper-list">${currentOpen.map(v3Trade).join("")}</div>` : `<p class="muted">${L("لا توجد صفقات مفتوحة بنظام الهدف الواحد.", "No open single-target trades.")}</p>`}`;
+        ${evidenceView(r,market,true)}
+        ${currentOpen.length ? `<div class="paper-list">${currentOpen.map(v3Trade).join("")}</div>` : `<p class="muted">${L("لا توجد صفقات مفتوحة بالقواعد الحالية.", "No open trades under current rules.")}</p>`}`;
       const expanded = document.getElementById("legacy-v3")?.open;
       el.innerHTML = v3Summary(r, market);
       clearTimeout(staleTimer);
@@ -932,7 +1049,7 @@
   function closeModal(){els.modal.hidden=true;modalOpener?.focus();}
   function openModal(signal) {
     if (!signal) return;
-    els.modalTitle.textContent = `${signal.symbol} · ${sideLabel(signal.side)}`;
+    els.modalTitle.textContent = `${signal.symbol} · ${signalDirection(signal)}`;
     const filled = hasFill(signal);
     els.chart.hidden = !filled;
     document.querySelector(".chart-caption").hidden = !filled;
@@ -942,6 +1059,7 @@
     const rows = [
       [t("issuedUae"), dubaiTime(signal.issuedAt) === "—" ? L("غير متاح", "Unavailable") : dubaiTime(signal.issuedAt)],
       [t("selection"), selectionInfo(signal).label],
+      ...(filled ? [[L("التقييم عند الدخول", "Assessment at entry"), assessmentLabel(signal.selection.qualifiedAtEntry)]] : []),
       ...(signal.selection?.at ? [[L("وقت القرار بتوقيت الإمارات", "Decision time (UAE)"), dubaiTime(signal.selection.at)]] : []),
       ...(filled ? [
         [L("سعر الدخول التجريبي", "Simulated fill price"), fmt(signal.entryPrice)],
@@ -963,7 +1081,7 @@
     ];
     els.modalBody.innerHTML =
       rows.map(([k, v]) => `<div class="modal-row"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong></div>`).join("") +
-      `<p class="meta-line"><strong>${state.lang === "ar" ? "الأسباب" : "Reasons"}:</strong> ${escapeHtml(reasons || "—")}</p>` +
+      `<p class="meta-line"><strong>${L("أسباب آخر مسح", "Latest scan factors")}</strong> · ${escapeHtml(reasons || "—")}</p>` +
       `<p class="meta-line"><strong>${state.lang === "ar" ? "عوامل الفشل" : "Fail factors"}:</strong> ${escapeHtml(fails || "—")}</p>` +
       `<p class="meta-line">${escapeHtml(state.lang === "ar" ? signal.strengthMethod?.ar : signal.strengthMethod?.en || "")}</p>`;
     modalOpener=document.activeElement;
@@ -1035,7 +1153,7 @@
     document.getElementById('symbol-search').value='';
     els.adminJson.textContent='';document.getElementById('admin-overview').innerHTML='';
     els.modal.hidden=true;
-    renderMarket();renderLists();renderMarkets();renderPerformance();renderAlerts();renderCoverage();renderMarket();
+    renderMarket();renderLists();renderMarkets();renderRadar();renderPerformance();renderAlerts();renderCoverage();
     await refreshAll();if(state.panel==='admin')loadAdmin();
   }
   document.querySelectorAll('[data-market]').forEach(b=>b.addEventListener('click',()=>switchMarket(b.dataset.market)));
@@ -1054,8 +1172,8 @@
       ]);
       if (requestId!==state.refreshId || !state.authenticated) return;
       const [dash,radar,perf,alerts] = results.map(r=>r.status==="fulfilled"?r.value:null);
-      if(dash)state.data=dash;
-      if(radar)state.radar=radar;
+      state.data = dash;
+      state.radar = dash?.radar ?? radar;
       if(perf)state.performance=perf;
       if(alerts)state.alerts=alerts.alerts||[];
       renderFilters();renderLists();renderMarkets();renderRadar();renderPerformance();renderAlerts();renderCoverage();renderMarket();
@@ -1167,6 +1285,11 @@
 
   document.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-filter]");
+    if (e.target.closest(".evidence-link")) {
+      setPanel("performance");
+      document.getElementById("v3").scrollIntoView({block:"start"});
+      return;
+    }
     if (chip) {
       state.filter = chip.dataset.filter;
       renderFilters();
@@ -1192,7 +1315,7 @@
         body: JSON.stringify({ question: q, lang: state.lang }),
       });
       if(!state.authenticated)return;
-      els.assistantLog.innerHTML += `<div class="bubble bot">${escapeHtml(res.answer || "—")}${res.signal?.issuedAt ? `<div class="meta-line">${issuedLine(res.signal.issuedAt)}</div>` : ""}</div>`;
+      els.assistantLog.innerHTML += `<div class="bubble bot">${res.signal ? selectionHtml(res.signal) : ""}${escapeHtml(res.answer || "—")}${res.signal?.issuedAt ? `<div class="meta-line">${issuedLine(res.signal.issuedAt)}</div>` : ""}</div>`;
       els.assistantLog.scrollTop = els.assistantLog.scrollHeight;
     } catch (err) {
       if(state.authenticated)els.assistantLog.innerHTML += `<div class="bubble bot">${escapeHtml(err.message)}</div>`;
@@ -1208,7 +1331,19 @@
   document.getElementById("view-cards").setAttribute("aria-pressed",String(state.view==="cards"));
   document.getElementById("view-table").setAttribute("aria-pressed",String(state.view==="table"));
   checkSession();
-  setInterval(() => {
-    if (state.authenticated) refreshAll();
-  }, REFRESH_MS);
+  // Sync visible dashboards to server scans. Do not let a tab opened mid-bar
+  // miss the entire short evaluation window while it waits for its next poll.
+  function scheduleRefresh() {
+    const now = Date.now(), phase = now % 900000;
+    const slot = [35000, 75000, 120000, REFRESH_MS + 35000, 2 * REFRESH_MS + 35000, 935000]
+      .find(at => at > phase);
+    setTimeout(() => {
+      scheduleRefresh();
+      if (state.authenticated && !document.hidden) refreshAll();
+    }, slot - phase);
+  }
+  scheduleRefresh();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.authenticated) refreshAll();
+  });
 })();

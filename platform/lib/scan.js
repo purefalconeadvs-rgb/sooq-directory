@@ -1,21 +1,15 @@
 "use strict";
 
-/**
- * Market scan shared by the API function and the scheduled paper monitor.
- *
- * The analysis itself is UNCHANGED: analyze.js `analyzeSymbol` on Binance spot 15m + 1h candles
- * (80 each). What changed is the candidate universe: instead of "top 12 symbols ending in USDT"
- * (which let stablecoin pairs such as USDCUSDT/FDUSDUSDT through as WAIT cards), candidates now
- * come from real exchange metadata (baseAsset/quoteAsset) via universe.js, with stable/stable and
- * other non-directional pairs removed BEFORE analysis, ranking and signal generation.
- */
+// Spot and perpetual scans use one closed-candle cutoff across every symbol and timeframe.
 
 const binance = require("./binance");
 const { analyzeSymbol, buildRadar } = require("./analyze");
 const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
 const { isExcludedRow } = require("./stablecoins");
 
-const CACHE_SCHEMA_VERSION = 6;
+const { validateCandles } = require("./candleValidation");
+
+const CACHE_SCHEMA_VERSION = 7;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -66,7 +60,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
   const started = Date.now();
   const [exInfo, rawTickers] = await Promise.all([getExchangeSymbols(exchangeCache, started, provider), provider.ticker24h()]);
   const tickersFetchedAt = Date.now();
-  const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options, market });
+  const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options: {...options, supportedQuotesOnly: true, asOf: started}, market });
 
   const premiums = new Map();
   let fundingError = null;
@@ -77,6 +71,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
   const tfs = ["15m", "1h", "4h"];
   const deadline = started + (options.timeBudgetMs || SCAN_TIME_BUDGET_MS);
   let skippedForTime = 0;
+  let analysisFailed = 0;
   const errors = [];
   const results = await mapLimit(universe.selected, KLINE_CONCURRENCY, async (c) => {
     if (Date.now() > deadline) {
@@ -84,14 +79,14 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       return null;
     }
     try {
-      if (!Number.isFinite(Number(c.tickerCloseTime)) || c.tickerCloseTime == null ||
-          Math.abs(Date.now()-Number(c.tickerCloseTime))>120000) throw Error('Stale ticker price');
       const candlesByTf = {};
-      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = require("./candleValidation").validateCandles(await provider.klines(c.symbol, tf, 80), tf))));
-      const fetchedAt = new Date().toISOString();
+      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = validateCandles(await provider.klines(c.symbol, tf, 80), tf, started))));
+      const fetchedAt = new Date(Date.now()).toISOString();
       const last15 = candlesByTf["15m"]?.[candlesByTf["15m"].length - 1];
       const premium = premiums.get(c.symbol);
-      const fundingValid = premium && Number.isFinite(Number(premium.lastFundingRate)) && premium.lastFundingRate !== "" && Math.abs(Date.now() - Number(premium.time)) < 600000;
+      const rate = premium?.lastFundingRate;
+      const fundingValid = (typeof rate === "number" || (typeof rate === "string" && rate.trim() !== "")) &&
+        Number.isFinite(Number(rate)) && Math.abs(started - Number(premium.time)) < 600000;
       const signal = analyzeSymbol({
         symbol: c.symbol,
         candlesByTf,
@@ -106,7 +101,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       if (!signal) return null;
       return {
         ...signal,
-        flow: last15 && last15.volume>0 && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
+        flow: last15 && last15.volume>0 && Number.isFinite(last15.takerBuy) && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
           open:last15.open,close:last15.close,high:last15.high,previous:candlesByTf["15m"].at(-2).close,
           pressure:2*last15.takerBuy/last15.volume-1,
           high48:Math.max(...candlesByTf["15m"].slice(-49,-1).map(b=>b.high)),
@@ -132,6 +127,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
         },
       };
     } catch (err) {
+      analysisFailed++;
       if (errors.length < 10) errors.push(`${c.symbol}: ${String(err.message || err).slice(0, 160)}`);
       return null;
     }
@@ -162,7 +158,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
   const coverage = {
     ...universe.coverage,
     analyzedOk: opportunities.length,
-    analysisFailed: errors.length,
+    analysisFailed,
     skippedForTimeBudget: skippedForTime,
     exchangeInfoFetchedAt: new Date(exInfo.fetchedAt).toISOString(),
     exchangeInfoFromCache: !!exInfo.fromCache,
@@ -182,6 +178,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
     schemaVersion: CACHE_SCHEMA_VERSION,
     market,
     source: require("./market").MARKETS[market].source,
+    asOf: new Date(started).toISOString(),
     updatedAt: new Date(finishedAt).toISOString(),
     opportunities,
     active,

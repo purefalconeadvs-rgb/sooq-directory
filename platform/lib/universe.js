@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Dynamic Binance spot universe.
+ * Dynamic spot and perpetual universe.
  *
  * Inputs (both real, from data-api.binance.vision, public market data only):
  *   - /api/v3/exchangeInfo?permissions=SPOT&symbolStatus=TRADING  (weight 20, cached 6h)
@@ -15,8 +15,8 @@
  *   4. drop Binance leveraged tokens (BTCUP/BTCDOWN ...)
  *   5. price the quote in USD (stable quote ≈ 1 USD; crypto quote via its <QUOTE>USDT price)
  *   6. liquidity floor on 24h USD quote volume and trade count
- *   7. one stable-quoted pair per base asset (most liquid, e.g. BTCUSDT over BTCFDUSD);
- *      crypto/crypto crosses (ETH/BTC ...) are separate instruments and kept if liquid
+ *   7. one supported stable quote per base. BTCUSDT supplies the direction reference.
+ *      Only generic market listings may include liquid crypto/crypto crosses.
  *   8. rank by USD liquidity; analyse the top `cap` (disclosed as coverage)
  */
 
@@ -46,8 +46,10 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     fiatQuoted: 0,
     leveraged: 0,
     noTicker: 0,
+    staleTicker: 0,
     unpriceableQuote: 0,
     belowLiquidity: 0,
+    unsupportedQuote: 0,
     duplicateBase: 0,
   };
   const stableStableSamples = [];
@@ -91,6 +93,12 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
       excluded.noTicker++;
       continue;
     }
+    // Validate before choosing one pair per base and before computing market breadth.
+    if (opts.asOf != null && (t.closeTime == null || !Number.isSafeInteger(Number(t.closeTime)) ||
+        Math.abs(opts.asOf - Number(t.closeTime)) > 120000)) {
+      excluded.staleTicker++;
+      continue;
+    }
     const quoteUsd = usdPriceOf(quote);
     if (quoteUsd == null) {
       excluded.unpriceableQuote++;
@@ -102,7 +110,7 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     if (
       !Number.isFinite(usdVolume) ||
       usdVolume < opts.minUsdVolume24h ||
-      !(lastPrice > 0) ||
+      !Number.isFinite(lastPrice) || !(lastPrice > 0) ||
       (Number.isFinite(trades) && trades < opts.minTrades24h)
     ) {
       excluded.belowLiquidity++;
@@ -122,11 +130,19 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     });
   }
 
-  // One stable-quoted instrument per base asset; crosses are kept as their own instruments.
-  candidates.sort((a, b) => b.usdVolume24h - a.usdVolume24h);
+  // Unsupported high-volume quotes must not occupy a base or crowd out the reference.
+  const supported = c => c.quoteAsset === "USDT" || (market === "spot" && c.quoteAsset === "USDC");
+  const supportedBases = new Set(candidates.filter(supported).map(c => c.baseAsset));
+  candidates.sort((a, b) => Number(b.symbol === "BTCUSDT") - Number(a.symbol === "BTCUSDT") ||
+    b.usdVolume24h - a.usdVolume24h);
   const seenStableBase = new Set();
   const eligible = [];
   for (const c of candidates) {
+    if (!supported(c) && (opts.supportedQuotesOnly || c.quoteClass === "stable")) {
+      if (c.quoteClass === "stable" && supportedBases.has(c.baseAsset)) excluded.duplicateBase++;
+      else excluded.unsupportedQuote++;
+      continue;
+    }
     if (c.quoteClass === "stable") {
       if (seenStableBase.has(c.baseAsset)) {
         excluded.duplicateBase++;
@@ -137,7 +153,7 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     eligible.push(c);
   }
 
-  const selected = eligible.slice(0, opts.cap);
+  const selected = eligible.slice(0, opts.cap).sort((a, b) => b.usdVolume24h - a.usdVolume24h);
   return {
     selected,
     eligibleCount: eligible.length,

@@ -2,11 +2,11 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {initialize,pool,getStore,getDatabase} from './storage.mjs';
+import {initialize,pool} from './storage.mjs';
 if(!process.env.SITE_PASSWORD?.trim() || !process.env.SESSION_SECRET || !process.env.DATABASE_URL)throw Error('Required private application configuration missing');
 process.env.CONTEXT ||= 'production';
 await initialize();
-const {default:api}=await import('./api.mjs');
+const {default:api,runtimeFor}=await import('./api.mjs');
 const root=path.resolve(fileURLToPath(new URL('../platform/public/',import.meta.url)));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 const server=http.createServer(async(req,res)=>{
@@ -27,19 +27,24 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){console.error('Request failed',e.code||e.name);res.writeHead(500,{'Content-Type':'application/json'});res.end('{"ok":false,"error":"Service unavailable"}');}
 });
 server.listen(Number(process.env.PORT||4055),'0.0.0.0',()=>console.log('STMR Railway server ready'));
-let timer,busy=false;
+let timer,monitorTimer,busy=false;
 if(process.env.PAPER_MONITOR_ENABLED==='true'){
- const {createRuntime}=await import('../platform/lib/runtime.js');
+ const {nextScanDelay}=await import('../platform/lib/quality.js');
  const {runExperimentCycle}=await import('../platform/lib/experiment.js');
- const runtimes=['spot','futures'].map(market=>createRuntime(process.env.CONTEXT,{getStore,getDatabase,market}));
+ const runtimes=['spot','futures'].map(market=>runtimeFor(null,market));
  const tick=async()=>{if(busy)return;busy=true;try{
   await runExperimentCycle({runtimes,archiveOnly:true});
  }catch(e){console.error('Archive settlement failed',e.name);}finally{busy=false;}};
  timer=setInterval(tick,300000);
  const {runV3}=await import('./v3.mjs');
  const update=()=>runV3(runtimes).catch(e=>console.error('V3 cycle failed',e.name));
- setInterval(update,300000).unref();
- update();
+ // Re-align on each tick regardless of boot time, clock drift or scan duration.
+ const schedule=()=>{
+  monitorTimer=setTimeout(()=>{schedule();update();},nextScanDelay(Date.now()));
+  monitorTimer.unref();
+ };
+ schedule();
+ if(nextScanDelay(Date.now())>30000)update();
 }
-async function close(){clearInterval(timer);server.close(async()=>{await pool.end();process.exit(0);});}
+async function close(){clearTimeout(monitorTimer);clearInterval(timer);server.close(async()=>{await pool.end();process.exit(0);});}
 process.on('SIGTERM',close);process.on('SIGINT',close);

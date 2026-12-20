@@ -52,7 +52,8 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   const emaSlow = ema(closes, 21);
   const sma50 = sma(closes, 50);
   const r = lastNum(rsi(closes, 14));
-  const a = lastNum(atr(entry, 14));
+  const atrSeries = atr(entry, 14);
+  const a = lastNum(atrSeries);
   const f = lastNum(emaFast);
   const s = lastNum(emaSlow);
   const s50 = lastNum(sma50);
@@ -70,6 +71,12 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
 
   if (f == null || s == null || r == null || a == null || a <= 0) return null;
 
+  // Observe unusually wide or extended candles without filtering on a failed backtest.
+  const priorAtr = atrSeries.at(-2);
+  const bar = entry.at(-1), previous = closes.at(-2);
+  const range = Math.max(bar.high-bar.low,Math.abs(bar.high-previous),Math.abs(bar.low-previous));
+  const exhaustion = meta.tradeType === "futures" && priorAtr > 0 && Number.isFinite(range)
+    ? range > 2*priorAtr || Math.abs(price-s) > 2*priorAtr : null;
   const reasons = [];
   const failFactors = [];
   let longScore = 0;
@@ -239,7 +246,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   return {
     strategyVersion,
     scoreMaximum: meta.tradeType === "futures" ? 89 : 86,
-    id: `${strategyVersion}:${tradeType}:${symbol}:${issuedAt}`,
+    id: `${strategyVersion}:${tradeType}:${symbol}:${bar.closeTime ?? issuedAt}`,
     symbol,
     name: symbol.replace("USDT", "").replace("BUSD", ""),
     venue: tradeType,
@@ -268,6 +275,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     indicators: {
       rsi: r,
       atr: a,
+      exhaustion,
       ema9: f,
       ema21: s,
       sma50: s50,

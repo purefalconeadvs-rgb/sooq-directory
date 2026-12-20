@@ -2,7 +2,7 @@
 const DURATIONS = {'15m':900000,'1h':3600000,'4h':14400000};
 function validateCandles(rows, interval, now=Date.now()) {
  const step=DURATIONS[interval];
- if(!step||!Array.isArray(rows))throw Error('Invalid candle series');
+ if(!Number.isSafeInteger(step)||!Array.isArray(rows)||!Number.isSafeInteger(now))throw Error('Invalid candle series');
  const closed=rows.filter(b=>b.closeTime<now);
  if(closed.length<50)throw Error('Insufficient closed candles');
  for(let i=0;i<closed.length;i++){
@@ -12,7 +12,8 @@ function validateCandles(rows, interval, now=Date.now()) {
    b.openTime%step!==0 || b.closeTime!==b.openTime+step-1 ||
    (i && b.openTime!==closed[i-1].openTime+step))throw Error('Malformed or missing candles');
  }
- if(now-closed.at(-1).closeTime>step+120000)throw Error('Stale closed candles');
+ // A provider lagging by one bar just after close would mix two distinct snapshots.
+ if(closed.at(-1).closeTime!==Math.floor(now/step)*step-1)throw Error('Stale closed candles');
  return closed;
 }
 module.exports={validateCandles};
