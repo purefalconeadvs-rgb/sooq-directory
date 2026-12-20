@@ -217,7 +217,7 @@
     }, 2800);
   }
 
-  function fmt(n, digits = 4) {
+  function fmt(n, digits = 6) {
     if (n == null || n === "" || !Number.isFinite(Number(n))) return "—";
     const v = Number(n);
     const abs = Math.abs(v);
@@ -656,6 +656,7 @@
   const assessmentLabel = passed => passed === true
     ? L("اجتازت التقييم التجريبي", "Passed the paper assessment") : L("تجربة فقط", "Paper only");
   const assessmentBadge = passed => `<span title="${L("حالة التقييم عند الدخول", "Assessment at entry")}" class="assessment-badge${passed === true ? " assessed" : ""}">${assessmentLabel(passed)}</span>`;
+  const exitReasons = {stop: ["تفعيل الوقف", "Stop triggered"], target: ["تحقق الهدف", "Target reached"], time: ["انتهاء المدة", "Time limit"]};
   function v3Trade(trade) {
     const single = trade.targets?.length === 1;
     const current = isCurrentTrade(trade);
@@ -663,7 +664,6 @@
       : Number.isFinite(trade.score) ? trade.score + "/100" : "—";
     const floating = (trade.side === "LONG" ? 1 : -1) * trade.size * trade.left * (trade.mark / trade.price - 1);
     const status = trade.exit != null ? "closed" : "open";
-    const reasons = {stop: ["تفعيل الوقف", "Stop triggered"], target: ["تحقق الهدف", "Target reached"], time: ["انتهاء المدة", "Time limit"]};
     const books = trade.depth?.books;
     const hasBooks = Array.isArray(books) && books.length > 0;
     const maxSpread = hasBooks && books.every(book => Number.isFinite(book.spreadBps))
@@ -691,7 +691,7 @@
         <span class="down">${t("colStop")} <bdi>${fmt(trade.stop)}</bdi></span>
         ${status === "closed" && Number.isFinite(trade.exitPrice) ? `<span>${L("سعر الخروج", "Exit fill")} <bdi>${fmt(trade.exitPrice)}</bdi></span>` : ""}
         ${status === "closed"
-          ? `<span>${L("سبب الخروج", "Exit reason")} · ${escapeHtml(lbl(reasons, trade.why))}</span>`
+          ? `<span>${L("سبب الخروج", "Exit reason")} · ${escapeHtml(lbl(exitReasons, trade.why))}</span>`
           : Number.isFinite(floating) ? `<span>${L("الربح أو الخسارة غير المحققة قبل تكاليف الخروج", "Unrealized P/L before exit costs")} ${amount(floating)}</span>` : ""}
         ${single && Number.isFinite(trade.netR) ? `<span>${t("colRR")} <bdi dir="ltr">${trade.netR.toFixed(2)}×</bdi></span>` : ""}
       </div>
@@ -767,6 +767,8 @@
       uncertain: ["توقيت دخول غير مؤكد", "Uncertain entry timing"],
       net: ["صافي العينة غير موجب", "Sample net is not positive"],
       outlier: ["النتيجة تعتمد على أفضل صفقة", "Result depends on the best trade"],
+      fills: ["بيانات التنفيذ ناقصة", "Missing fill data"],
+      costs: ["الربح لا يغطي تكلفة التنفيذ الإضافية", "Insufficient net after extra costs"],
       unstable: ["الربح غير ثابت بين النصفين", "Inconsistent across both halves"],
     };
     if (row.qualified === true) return L("اجتاز الاختبار الداخلي", "Passed internal test");
@@ -797,6 +799,7 @@
           ${total(L("دون أفضل صفقة", "Excluding best trade"),row.withoutBest,row.n > 1)}
           ${total(L("النصف الأول", "First half"),row.firstHalf,row.n > 1)}
           ${total(L("النصف الثاني", "Second half"),row.secondHalf,row.n > 1)}
+          ${total(L("الصافي بعد تكلفة إضافية", "Net after extra costs"),row.stressedNet)}
         </dl>
         <p class="muted">${L("صفقات رابحة", "Profitable trades")} ${escapeHtml(row.wins)} · ${L("صفقات غير مؤكدة", "Uncertain trades")} ${escapeHtml(row.uncertain)}</p>`
         : `<p class="muted">${L("بانتظار أول إغلاق بهذا الاتجاه.", "Awaiting the first close on this side.")}</p>`}
@@ -812,6 +815,7 @@
       <div class="evidence-sides">${rows}</div>
       <details class="execution-details"><summary>${L("شروط اجتياز التقييم", "How the assessment works")}</summary>
         <p class="muted">${L("تحتاج العينة إلى 30 إغلاقًا بنتائج مؤكدة. يجب أن يكون الصافي موجبًا في كل نصف من 15 صفقة، وأن يظل صافي المجموعة موجبًا بعد استبعاد أفضل صفقة.", "The test needs 30 closes with reliable results. Each group of 15 must have positive net P/L. The full sample must also stay positive after removing its best trade.")}</p>
+        <p class="muted">${L("نختبر أيضًا تحمّل تكاليف تنفيذ أعلى. نخصم من صافي العينة الأصلية 0.05% إضافية من قيمة كل دخول وكل خروج، ويجب أن يبقى الناتج موجبًا. نحافظ في هذا التقدير على الصفقات وأحجامها كما سُجّلت.", "A separate stress check subtracts another 0.05% of the value of every entry and exit from the original sample net. The result must stay positive. This estimate keeps trades and quantities fixed.")}</p>
       </details>
       <p class="muted">${L("اجتياز الاختبار يخص المحاكاة فقط ولا يضمن الربح أو يشكّل توصية بالتداول.", "Passing the internal test applies only to this simulation. It offers no guarantee of profit or recommendation to trade.")}</p>
     </section>`;
@@ -842,6 +846,140 @@
     </section>`;
   }
 
+  const carryStatus = {
+    open: ["مركز مفتوح","Position open"], low: ["العائد دون الحد","Below threshold"],
+    basis: ["فارق السعر خارج النطاق","Basis out of range"], cooldown: ["فترة انتظار","Cooldown"],
+    liquidity: ["السيولة غير كافية","Low liquidity"], unavailable: ["البيانات غير متاحة","Data unavailable"],
+    ready: ["مستوفٍ لشروط الفحص","Screen passed"], depth: ["عمق السوق غير كافٍ","Insufficient depth"],
+    waiting: ["بانتظار الفحص","Awaiting check"], closed: ["أُغلق المركز","Position closed"],
+  };
+  const carryExits = {...exitReasons, collateral:["حماية الضمان","Collateral guard"], rate:["متوسط التمويل غير موجب","Non-positive funding mean"]};
+  function fundingView(carry) {
+    if (!carry) return "";
+    const stamp = value => Number.isFinite(value) && value > 0 ? timeStamp(value) : "—";
+    const cash = value => Number.isFinite(value) ? `<bdi dir="ltr">$${value.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</bdi>` : "—";
+    const pnl = value => Number.isFinite(value) ? `<bdi dir="ltr">${signed(value,Math.abs(value)>0 && Math.abs(value)<.01 ? 4 : 2,"$")}</bdi>` : "—";
+    const fees = value => Number.isFinite(value) ? pnl(-Math.abs(value)) : "—";
+    const open = carry.active ?? [], recent = carry.recent ?? [];
+    const metric = (key,label,value,cls="") => `<div data-carry="${key}"><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+    const journal = (rows,title,closed) => !rows.length ? "" : `<h4>${title} (${rows.length})</h4><ul>${rows.map(trade => {
+      const net = !closed && carry.stale ? null : trade.net;
+      return `<li class="carry-position">
+        <div class="trade-facts">
+          <strong dir="ltr">${escapeHtml(trade.asset)}</strong><span class="assessment-badge">${L("تجربة فقط","Paper only")}</span>
+          ${closed ? `<span>${escapeHtml(lbl(carryExits,trade.why))}</span>` : ""}
+          <strong class="${netColor(net)}">${closed ? L("الصافي", "Net") : L("الصافي التقديري", "Estimated net")} ${pnl(net)}</strong>
+        </div>
+        <div class="trade-times">
+          <span>${L("الدخول","Entry")} ${stamp(trade.start)}</span>
+          ${closed ? `<span>${L("الخروج","Exit")} ${stamp(trade.exit)}</span>` : ""}
+        </div>
+        <div class="trade-facts">
+          <span>${L("التمويل", "Funding")} ${pnl(trade.funding)}</span>
+          <span>${L("الرسوم", "Fees")} ${fees(trade.fees)}</span>
+        </div>
+      </li>`;
+    }).join("")}</ul>`;
+    const observations = (carry.observations || []).map(o => `<div class="funding-observation">
+      <strong dir="ltr">${escapeHtml(o.asset)}</strong>
+      <bdi dir="ltr">${Number.isFinite(o.avg) ? signed(o.avg*100,5,"%") : "—"}</bdi>
+      <span>${escapeHtml(lbl(carryStatus,o.reason))}</span>
+    </div>`).join("");
+    return `<section class="funding-panel" aria-labelledby="funding-title">
+      <header><h3 id="funding-title">${L("تجربة عائد التمويل", "Funding experiment")}</h3>
+        <span class="assessment-badge">${L("تجربة فقط", "Paper only")}</span></header>
+      <p class="muted">${L("حساب تجريبي مستقل بقيمة 1,000 دولار، يظهر نفسه في تبويبي الفوري والعقود. لا تُرسل أوامر فعلية.", "One independent $1,000 paper account appears in both the spot and futures tabs. No orders are sent.")}</p>
+      <div class="trade-times">
+        <span>${L("البداية بتوقيت الإمارات", "Started (UAE)")} ${stamp(carry.startedAt)}</span>
+        <span>${L("آخر فحص", "Last check")} ${stamp(carry.last)}</span>
+      </div>
+      ${carry.stale ? `<p class="journal-warning funding-stale" role="status">${L("البيانات متأخرة أو غير مكتملة. لا يتوفر تقييم محدّث للمراكز المفتوحة.", "Funding or market data is stale or incomplete. Updated valuations for open positions are unavailable.")}</p>` : ""}
+      <dl class="funding-metrics">
+        ${metric("cash",L("الرصيد النقدي", "Cash balance"),cash(carry.cash))}
+        ${metric("equity",L("قيمة الحساب التقديرية","Estimated equity"),cash(carry.equity))}
+        ${metric("net",L("صافي المغلقة", "Closed net"),carry.n ? pnl(carry.net) : "—",netColor(carry.net))}
+        ${metric("funding",L("تمويل المغلقة", "Closed funding"),carry.n ? pnl(carry.funding) : "—",netColor(carry.funding))}
+        ${metric("fees",L("رسوم المغلقة", "Closed fees"),carry.n ? fees(carry.fees) : "—")}
+      </dl>
+      <p class="muted">${L("مفتوحة","Open")} ${open.length} · ${L("مغلقة","Closed")} ${escapeHtml(carry.n ?? "—")} · ${L("رابحة من المغلقة","Profitable closes")} ${carry.n ? escapeHtml(carry.wins ?? "—") : "—"}</p>
+      ${observations ? `<div class="funding-observations">
+        <p class="muted">${L("متوسط معدل التمويل لكل تسوية خلال 14 يومًا", "Mean funding rate per settlement over 14 days")}</p>
+        ${observations}</div>` : ""}
+      <details class="execution-details funding-log">
+        <summary>${L("آلية التجربة والسجل بتوقيت الإمارات", "Method and journal (UAE)")}</summary>
+        <p class="muted">${L("لكل من BTC وETH، تحاكي التجربة شراءً فوريًا بقيمة 100 دولار وبيع الكمية نفسها بعقد دائم. الحجم ثابت من دون إعادة استثمار الأرباح أو رافعة 10×.", "For BTC and ETH, the simulation pairs a $100 spot purchase with a short perpetual of the same asset quantity. Sizing stays fixed, without compounding or 10× leverage.")}</p>
+        <p class="muted">${L("عند 04:15 يوميًا تُفحص الأسعار والسيولة للدخول، ويُفحص الخروج إذا كان متوسط التمويل صفرًا أو أقل. كل 15 دقيقة يُفحص الخروج عند صافي ربح أو خسارة 5 دولارات أو تفعيل حماية الضمان.", "At 04:15 each day the simulation checks prices and liquidity for entry and tests for exit if mean funding is zero or negative. Every 15 minutes it checks for a $5 net gain or loss or a collateral guard trigger.")}</p>
+        <p class="muted">${L("يشمل الرصيد النقدي صافي المغلقة فقط. تضيف قيمة الحساب صافي المفتوحة بعد تقدير تكاليف الإغلاق.", "Cash includes closed net results. Estimated equity also includes open P/L after estimated exit costs.")}</p>
+        ${journal(open,L("المراكز المفتوحة","Open positions"),false)}
+        ${journal(recent,L("آخر الإغلاقات","Recent closes"),true)}
+      </details>
+    </section>`;
+  }
+
+  function trialTrade(trade, closed) {
+    return `<li class="trial-trade">
+      <div class="trade-facts">
+        <strong dir="ltr">${escapeHtml(trade.symbol)}</strong>
+        <span>${sideLabel(trade.side)}</span>
+        <span class="assessment-badge">${L("تجربة فقط","Paper only")}</span>
+        ${closed ? `<span>${escapeHtml(lbl(exitReasons, trade.why))}</span><strong class="${netColor(trade.net)}">${L("الصافي", "Net")} ${amount(trade.net)}</strong>`
+          : Number.isFinite(trade.score) ? `<span>${t("scoreGrade")} <bdi dir="ltr">${trade.score}/100</bdi></span>` : ""}
+      </div>
+      <div class="trade-times">
+        <span>${L("الدخول", "Entry")} ${timeStamp(trade.start)}</span>
+        ${closed ? `<span>${L("الخروج", "Exit")} ${timeStamp(trade.exit)}</span>` : ""}
+      </div>
+      <div class="trade-facts trial-levels">
+        ${!closed ? `<span>${L("سعر الدخول", "Fill price")} <bdi dir="ltr">${fmt(trade.price)}</bdi></span>
+          <span>${t("colStop")} <bdi dir="ltr">${fmt(trade.stop)}</bdi></span>` : ""}
+        ${trade.targets?.length === 1 ? `<span>${t("colTarget")} <bdi dir="ltr">${fmt(trade.targets[0])}</bdi></span>` : ""}
+      </div>
+    </li>`;
+  }
+
+  function trialView(trial, version) {
+    if (!trial) return "";
+    const label = trial.label?.[state.lang] || L("التجربة الموازية", "Parallel trial");
+    const columns = [trial.baseline, trial.candidate];
+    const row = (caption, key, render) => `<tr data-metric="${key}"><th scope="row">${caption}</th>${columns.map(group => {
+      const value = group?.[key];
+      const known = Number.isFinite(value) && (key === "n" || key === "open" || group.n > 0);
+      return `<td>${known ? render(value) : "—"}</td>`;
+    }).join("")}</tr>`;
+    const journal = (records, title, closed) => records?.length
+      ? `<h4>${title} (${records.length})</h4><ul>${records.map(trade=>trialTrade(trade,closed)).join("")}</ul>` : "";
+    const skipped = screeningSummary(trial.skipped);
+    const stamp = value => Number.isFinite(value) && value > 0 ? timeStamp(value) : "—";
+    return `<section class="trial-panel" aria-labelledby="trial-title">
+      <header><h3 id="trial-title">${escapeHtml(label)}</h3><span class="assessment-badge">${L("تجربة فقط", "Paper only")}</span></header>
+      <div class="trade-times">
+        <span>${L("بداية المقارنة بتوقيت الإمارات", "Comparison start (UAE)")} ${stamp(trial.startedAt)}</span>
+        <span>${L("آخر فحص", "Last check")} ${stamp(trial.last)}</span>
+      </div>
+      <p class="muted trial-method">${version === "S7" ? L("اختراق على إطار 4 ساعات في السوق الفوري.", "Spot uses a four-hour breakout.") : L("تراجع على إطار 4 ساعات في العقود الآجلة.", "Futures use a four-hour pullback.")} ${L("تراعي التجربة ضغط التداول عند إغلاق شمعة 15 دقيقة. الحد الأقصى للمدة 48 ساعة. تشترط درجة تجريبية مستقلة من 80 فأعلى ولا تدخل صفقاتها في السجل الأساسي.", "The trial checks trading pressure at the 15-minute close and caps holding time at 48 hours. It uses an independent score of at least 80. Its trades stay outside the baseline journal.")}</p>
+      <table class="trial-table" aria-labelledby="trial-title">
+        <thead><tr><th scope="col">${L("منذ بدء المقارنة", "Since trial start")}</th>
+          <th scope="col">${L("السجل الأساسي", "Baseline")} <bdi>${version}</bdi></th>
+          <th scope="col">${L("التجربة الموازية", "Trial")}</th></tr></thead>
+        <tbody>
+          ${row(L("صافي المغلقة بعد التكاليف", "Closed net after costs"), "net", value => `<strong class="${netColor(value)}">${amount(value)}</strong>`)}
+          ${row(L("مغلقة", "Closed"), "n", String)}
+          ${row(L("رابحة", "Winners"), "wins", String)}
+          ${row(L("مفتوحة", "Open"), "open", String)}
+          ${row(L("رسوم المغلقة", "Closed trade fees"), "fees", value => amount(-Math.abs(value)))}
+          ${row(L("أكبر تراجع عند الإغلاق", "Max closed drawdown"), "drawdown", value => amount(-Math.abs(value)))}
+        </tbody>
+      </table>
+      <p class="muted">${L("تقتصر المقارنة على صفقات هذا السوق منذ بدء التجربة. قد تختلف أحجام الصفقات. للتجربة رصيد مستقل ولا تُصدر إشارات مؤهلة.", "Only trades in this market since the trial started are compared. Position sizes may differ. The trial has a separate balance and issues no qualified signals.")}</p>
+      ${trial.active?.length || trial.recent?.length || skipped ? `<details class="execution-details trial-log">
+        <summary>${L("سجل التجربة الموازية بتوقيت الإمارات", "Trial log (UAE)")}</summary>
+        ${journal(trial.active,L("مفتوحة", "Open"),false)}
+        ${journal(trial.recent,L("آخر الإغلاقات", "Recent closes"),true)}
+        ${skipped}
+      </details>` : ""}
+    </section>`;
+  }
+
   function v3Summary(r, market) {
     const version = currentVersion(market);
     const row = r.byRules?.find(item => item.rules === version);
@@ -854,6 +992,7 @@
       ${trades.length ? `<div class="paper-list">${trades.map(v3Trade).join("")}</div>` : `<p class="journal-empty">${empty}</p>`}
     </section>`;
     const stats = r.results;
+    const qualified = r.qualifiedClosed;
     const details = stats && row?.count ? `<div class="journal-metrics">
         ${metric(L("المتوسط الصافي للصفقة", "Average net per trade"), amount(stats.mean), netColor(stats.mean))}
         ${metric(L("متوسط الربح", "Average win"), stats.wins ? amount(stats.averageWin) : "—")}
@@ -873,6 +1012,11 @@
       </header>
       ${staleWarning(r.last)}
       ${evidenceView(r,market)}
+      ${qualified ? `<section class="journal-group assessed-outcomes">
+        <h3>${L("نتيجة الصفقات التي اجتازت التقييم عند الدخول", "Trades that passed at entry")}</h3>
+        <p class="muted">${qualified.n ? `${L("مغلقة", "Closed")} ${qualified.n} · ${L("رابحة", "Profitable")} ${qualified.wins} · ${L("الصافي بعد التكاليف", "Net after costs")} <strong class="${netColor(qualified.net)}">${amount(qualified.net)}</strong>` : L("ما زلنا ننتظر أول إغلاق لصفقة اجتازت التقييم عند دخولها.", "Awaiting the first close of a trade assessed positively at entry.")}</p>
+        <p class="muted">${L("هذه الصفقات جزء من إجمالي المحاكاة أدناه.", "These trades are included in the full simulation totals below.")}</p>
+      </section>` : ""}
       ${r.paused ? `<p class="status-tag warn">${L("الدخول متوقف مؤقتًا", "Entries paused")}</p>` : ""}
       <div class="journal-metrics">
         ${metric(L("صافي المغلقة بعد التكاليف", "Closed net after costs"), row?.count ? amount(row.net) : "—", netColor(row?.net))}
@@ -884,6 +1028,8 @@
       <p class="muted">${L("الأرقام أعلاه لصفقات", "Figures above cover")} ${version} ${L("فقط. يخرج كامل الحجم عند الهدف أو الوقف أو انتهاء المدة.", "only. The entire position exits at the target, stop or time limit.")}
       ${entries.length ? `${L("الصافي المحقق من المفتوحة", "Realized net on open positions")} ${amount(openNet)}` : ""}</p>
       <p class="muted">${L("المخاطرة المخططة حتى 5 دولارات للصفقة قبل التمويل وفجوات الأسعار. قد تتجاوز الخسارة هذا المبلغ. حد المدة 4 ساعات، ثم يتم الخروج مع أول افتتاح دقيقة متاح.", "Planned risk up to $5 per trade before funding and price gaps. Actual losses may be higher. The four-hour time limit triggers exit at the next available minute open.")}</p>
+      ${fundingView(r.carry)}
+      ${trialView(r.trial, version)}
       ${market === "futures" ? comparisonView(r.comparison) : ""}
       ${group(L("الصفقات المفتوحة", "Open trades"), entries, L("لا توجد صفقات مفتوحة بهذه القواعد.", "No open trades under these rules."))}
       ${group(L("الصفقات المغلقة", "Closed trades"), exits, row?.count ? L("لا توجد صفقات بهذه القواعد ضمن آخر الإغلاقات المعروضة.", "No matching trades in the latest closes.") : L("لم تُغلق أي صفقة بهذه القواعد بعد.", "No trades have closed under these rules yet."))}
@@ -924,7 +1070,12 @@
         ${evidenceView(r,market,true)}
         ${currentOpen.length ? `<div class="paper-list">${currentOpen.map(v3Trade).join("")}</div>` : `<p class="muted">${L("لا توجد صفقات مفتوحة بالقواعد الحالية.", "No open trades under current rules.")}</p>`}`;
       const expanded = document.getElementById("legacy-v3")?.open;
+      const openLogs = [".trial-log",".funding-log"].filter(selector=>el.querySelector(selector)?.open);
       el.innerHTML = v3Summary(r, market);
+      for (const selector of openLogs) {
+        const details = el.querySelector(selector);
+        if (details) details.open = true;
+      }
       clearTimeout(staleTimer);
       const delay = r.last + staleLimit - Date.now();
       if (delay >= 0) staleTimer = setTimeout(() => {

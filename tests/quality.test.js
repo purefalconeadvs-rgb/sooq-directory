@@ -6,14 +6,16 @@ const {enter,report,metrics}=require('../platform/lib/v3');
 const {candlePatterns}=require('../platform/lib/indicators');
 const {analyzeSymbol}=require('../platform/lib/analyze');
 const {screened,qualifiedSignals}=require('../platform/lib/screened');
-const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S7',fees:0});
+const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S7',fees:0,size:100,price:100,exitPrice:100});
 const sample=(n=30)=>Array.from({length:n},(_,i)=>row(i%3===0?-1:1,i+1));
 const assess=(rows,at)=>evidence(rows,'spot','LONG',at);
 test('eligibility requires prior closes by market, direction and rules, and uses only the latest 30',()=>{
  const good=sample();
  const other=[{...row(10,24),side:'SHORT'},{...row(10,24),market:'futures'},{...row(10,24),rules:'S6'},row(10,undefined)];
  const rows=[row(-100,0),...other,...good].reverse();
- assert.deepEqual(assess(rows,31),{qualified:true,minimum:30,n:30,side:'LONG',wins:20,reason:'pass',net:10,withoutBest:9,firstHalf:5,secondHalf:5,uncertain:0});
+ const {stressedNet,...match}=assess(rows,31);
+ assert.ok(Math.abs(stressedNet-7)<1e-10);
+ assert.deepEqual(match,{qualified:true,minimum:30,n:30,side:'LONG',wins:20,reason:'pass',net:10,withoutBest:9,firstHalf:5,secondHalf:5,uncertain:0});
  assert.equal(assess(rows,30).qualified,false);
  assert.equal(assess([...good,...other],30).n,29);
  assert.equal(assess([]).reason,'sample');
@@ -27,6 +29,21 @@ test('a windfall, weak half, missing P&L or uncertain execution cannot qualify',
  assert.equal(assess([...Array(29).fill(-1),35].map(row)).reason,'outlier');
  assert.equal(assess([...Array(15).fill(2),...Array(15).fill(-1)].map(row)).reason,'unstable');
  assert.equal(assess([...Array(15).fill(-1),...Array(15).fill(2)].map(row)).reason,'unstable');
+});
+test('small positive net fails after adverse costs, including shorts, partial samples and missing fills',()=>{
+ const rows=sample().map(t=>({...t,net:.09,exitPrice:120}));
+ const a=assess(rows);
+ assert.equal(a.qualified,false);assert.equal(a.reason,'costs');
+ assert.ok(Math.abs(a.stressedNet+.60)<1e-10);
+ assert.equal(assess(rows.slice(1)).reason,'sample');
+ assert.equal(assess([]).stressedNet,null);
+ assert.equal(assess(sample().map(t=>({...t,net:.1}))).reason,'costs');
+ const shorts=rows.map(t=>({...t,rules:'F7',market:'futures',side:'SHORT',size:500,exitPrice:80,net:.44}));
+ const short=evidence(shorts,'futures','SHORT');
+ assert.equal(short.reason,'costs');assert.ok(Math.abs(short.stressedNet+.30)<1e-10);
+ const good=sample();delete good[0].exitPrice;
+ assert.equal(assess(good).reason,'fills');
+ assert.equal(assess(good).stressedNet,null);
 });
 test('comparison is descriptive only, partitioned on information captured at entry',()=>{
  const p=metrics();
@@ -102,4 +119,14 @@ test('five-minute scan timer realigns to ten seconds past the boundary',()=>{
   assert.ok(delay>0&&delay<=300000);
   assert.equal((delay+now)%300000,10000);
  }
+});
+
+test('post-assessment results count only current closed fills that passed when entered',()=>{
+ const p=metrics();
+ const a={...row(1,100),qualifiedAtEntry:true};
+ p.closed=[a,{...a,net:-2},{...a,qualifiedAtEntry:false},{...a,rules:'S6'},
+  {...a,market:'futures'},{...a,qualifiedAtEntry:undefined}];
+ p.active=[{...a,price:1,size:10,mark:1,left:1,exit:null}];
+ assert.deepEqual(report(p,'spot').qualifiedClosed,{n:2,wins:1,net:-1});
+ assert.deepEqual(report(p,'futures').qualifiedClosed,{n:0,wins:0,net:0});
 });

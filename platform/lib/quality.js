@@ -1,5 +1,5 @@
 'use strict';
-const {rulesFor,plan}=require('./entryPlan');
+const {rulesFor,plan,slip}=require('./entryPlan');
 const minimum=30;
 const entryWindow=120000;
 const sum=rows=>rows.reduce((v,t)=>v+t.net,0);
@@ -16,9 +16,15 @@ function evidence(closed,market,side,at=Infinity){
  const withoutBest=valid?net-Math.max(0,...rows.map(t=>t.net)):null;
  const firstHalf=valid&&n===minimum?sum(rows.slice(0,minimum/2)):null;
  const secondHalf=valid&&n===minimum?sum(rows.slice(minimum/2)):null;
+ // Fixed realized fills and quantities. Reserve another five basis points
+ // on both sides, using each side's actual notional (also for shorts).
+ // This is a turnover stress check, not a re-simulation of the price path.
+ const hasFills=n>0 && valid && rows.every(t=>[t.size,t.price,t.exitPrice].every(v=>Number.isFinite(v)&&v>0));
+ const reserve=hasFills?rows.reduce((v,t)=>v+slip*t.size*(1+t.exitPrice/t.price),0):null;
+ const stressedNet=Number.isFinite(reserve)?net-reserve:null;
  const reason=n<minimum?'sample':uncertain?'uncertain':net<=0?'net':withoutBest<=0?'outlier':
-   firstHalf<=0||secondHalf<=0?'unstable':'pass';
- return {side,n,minimum,qualified:reason==='pass',net,withoutBest,firstHalf,secondHalf,uncertain,wins,reason};
+   firstHalf<=0||secondHalf<=0?'unstable':stressedNet==null?'fills':stressedNet<0.005?'costs':'pass';
+ return {side,n,minimum,qualified:reason==='pass',net,stressedNet,withoutBest,firstHalf,secondHalf,uncertain,wins,reason};
 }
 
 function comparison(closed){

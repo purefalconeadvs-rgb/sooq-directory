@@ -9,7 +9,8 @@ const { isExcludedRow } = require("./stablecoins");
 
 const { validateCandles } = require("./candleValidation");
 
-const CACHE_SCHEMA_VERSION = 7;
+const { fourHourFeatures } = require("./trial");
+const CACHE_SCHEMA_VERSION = 8;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -101,6 +102,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       if (!signal) return null;
       return {
         ...signal,
+        indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
         flow: last15 && last15.volume>0 && Number.isFinite(last15.takerBuy) && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
           open:last15.open,close:last15.close,high:last15.high,previous:candlesByTf["15m"].at(-2).close,
           pressure:2*last15.takerBuy/last15.volume-1,

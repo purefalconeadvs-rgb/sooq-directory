@@ -4,7 +4,7 @@ import { getStore, getDatabase } from "./storage.mjs";
 const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
 const { screened, qualifiedSignals, eligibleSignal } = require("../platform/lib/screened.js");
-import {readV3} from "./v3.mjs";
+import {readV3,readPerformance} from "./v3.mjs";
 async function dashboard(rt,force=false) {
   const [cache,journal]=await Promise.all([rt.getFreshCache(force),readV3(rt.ctx,rt.market)]);
   return screened(cache,journal);
@@ -220,7 +220,7 @@ export default async (request, context) => {
       }
     }
     if(path==="/api/v3-report"){
-      return json(200,await readV3(rt.ctx,market));
+      return json(200,await readPerformance(rt.ctx,market));
     }
     if (path === "/api/paper/legacy") {
       const store=rt.getPaperStore();

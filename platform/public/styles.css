@@ -151,3 +151,40 @@ time { font-variant-numeric:tabular-nums; white-space:nowrap; unicode-bidi:isola
   .evidence-panel,.exhaustion-panel,.evidence-side { padding:12px }
   .comparison-row { grid-template-columns:1.15fr .65fr .6fr 1fr 1fr; gap:4px; font-size:.76rem }
 }
+
+/* Concurrent paper journals. Keep numeric comparisons aligned in either language. */
+.trial-panel,.funding-panel { display:grid; gap:10px; min-width:0; padding:14px 16px; margin:4px 0; border:1px solid var(--line); border-inline-start:3px solid var(--accent); border-radius:14px; background:var(--input) }
+.trial-panel header,.funding-panel header { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; justify-content:space-between }
+#v3 .trial-panel h3,#v3 .funding-panel h3 { margin:0; font-size:1.08rem; overflow-wrap:anywhere }
+.trial-table { min-width:0; table-layout:fixed; border-radius:10px; overflow:hidden; background:var(--panel) }
+.trial-table th,.trial-table td { padding:6px 10px; text-align:center; white-space:normal; overflow-wrap:anywhere; font-size:.84rem }
+.trial-table th:first-child { width:42%; text-align:start }
+.trial-table thead th { color:var(--ink) }
+.trial-table tbody th { background:none; font-weight:500 }
+.trial-table tbody tr:last-child th { border-bottom:0 }
+.trial-table td { font-family:var(--mono); font-variant-numeric:tabular-nums; direction:ltr }
+.trial-log summary,.funding-log summary { color:var(--accent); font-size:.88rem; padding:4px 0 }
+.trial-log h4,.funding-log h4 { font-size:.9rem; margin:10px 0 6px }
+.trial-log ul,.funding-log ul { list-style:none; margin:0; padding:0 }
+.trial-trade,.carry-position { display:grid; gap:5px; border-block-start:1px solid var(--line); padding:9px 0; overflow-wrap:anywhere }
+.trial-trade .trade-facts,.carry-position .trade-facts { align-items:center }
+@media(max-width:600px) {
+  .trial-panel,.funding-panel { padding:12px }
+  .trial-table th,.trial-table td { padding:7px 5px; font-size:.78rem }
+  .trial-table th:first-child { width:36% }
+}
+.funding-panel { border-inline-start-color:var(--amber) }
+.funding-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:6px; margin:0 }
+.funding-metrics > div { display:grid; align-content:space-between; gap:5px; padding:10px; border-radius:10px; background:var(--panel) }
+.funding-metrics dt { font-size:.81rem; color:var(--muted) }
+.funding-metrics dd { margin:0; font:600 .94rem var(--mono); overflow-wrap:anywhere }
+.funding-observations { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr)); gap:6px }
+.funding-observations p { grid-column:1/-1 }
+.funding-observation { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; background:var(--panel); padding:8px 10px; border-radius:9px; font-size:.85rem }
+.funding-observation bdi { font-family:var(--mono) }
+.funding-observation span { margin-inline-start:auto; color:var(--muted) }
+.funding-log p { margin-top:6px }
+@media(max-width:600px) {
+  .funding-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .funding-metrics > div:last-child { grid-column:1/-1; grid-template-columns:auto auto; justify-content:space-between; align-items:center }
+}

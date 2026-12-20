@@ -6,8 +6,9 @@ const {depth}=require('./depth');
 const {plan,comparePicks,sameWave,liquid,fee,slip,weights,rulesFor,maxRiskUsd,targetR}=require('./entryPlan');
 const {entryMinute}=require('./entryMinute');
 const {evidence,comparison,delayReason,pathReason}=require('./quality');
-const isSingle=t=>t.rules===rulesFor(t.market) || t.rules===(t.market==='spot'?'S6':'F6');
+const isSingle=t=>t.rules==='X8' || t.rules===rulesFor(t.market) || t.rules===(t.market==='spot'?'S6':'F6');
 const minute=60000;
+const holdingTime=t=>(t.rules==='X8'?48:4)*3600000;
 const direction=s=>s.side==='LONG'?1:-1;
 const metrics=()=>({cash:1000,active:[],closed:[],days:{},last:0,seen:{}});
 function book(p,t,amount,at){
@@ -50,7 +51,7 @@ function reason(s,scan,breadth=breadthOf(scan.tickers,s.tradeType)){
  if(s.tradeType==='futures'&&(!s.funding?.available||!Number.isFinite(s.funding.lastFundingRate)||d*s.funding.lastFundingRate>.0003))return 'funding';
  return null;
 }
-function enter(p,s,now,skip=()=>{}) {
+function enter(p,s,now,skip=()=>{},trial=false) {
  const reject=key=>{skip(key);return false;};
  const issued=Date.parse(s.issuedAt), end=Date.parse(s.signalCandleAt)+1;
  const timing=delayReason(end,now);
@@ -71,7 +72,7 @@ function enter(p,s,now,skip=()=>{}) {
  const size=Math.min(100*leverage,maxRiskUsd/order.loss,available/(1/leverage+fee));
  if(!(size>1))return reject('risk');
  if(!liquid(s,now,size))return reject('depth_size');
- const prior=evidence(p.closed,s.tradeType,s.side,now);
+ const prior=trial?{qualified:false,reason:'trial'}:evidence(p.closed,s.tradeType,s.side,now);
  const t={market:s.tradeType,symbol:s.symbol,base:s.baseAsset,side:s.side,score:Math.floor(s.score*100+1e-9),
   rawScore:s.score,scoreMaximum:s.scoreMaximum,signalPrice:s.entryPrice,entryDelayMs:now-end,
   exhaustion:s.indicators.exhaustion??null,qualifiedAtEntry:prior.qualified,evidenceAtEntry:prior,
@@ -79,7 +80,7 @@ function enter(p,s,now,skip=()=>{}) {
   start:now,cursor:Math.floor(now/minute)*minute,leverage,size,price:order.price,stop:s.stopPrice,
   targets:order.targets,atr:s.indicators.atr,left:1,hits:0,initialStop:s.stopPrice,
   net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow.pressure,
-  rules:order.rules,confirmation:s.confirmation,depth:s.depth,netR:order.netR,plannedLoss:size*order.loss};
+  rules:trial?'X8':order.rules,confirmation:s.confirmation,depth:s.depth,netR:order.netR,plannedLoss:size*order.loss};
  book(p,t,-t.fees,now);p.active.push(t);return true;
 }
 function advance(p,t,b,rates=[]){
@@ -102,7 +103,7 @@ function advance(p,t,b,rates=[]){
   if(t.left<1e-8){t.exit=at;t.why=why;t.exitPrice=px;t.left=0;}
  }
  const extreme=d>0?b.low:b.high;
- if(b.openTime>=t.start+14400000)exit(b.open,t.left,'time');
+ if(b.openTime>=t.start+holdingTime(t))exit(b.open,t.left,'time');
  // A known opening gap takes precedence. Inside an ambiguous candle assume stop first.
  else if(single&&(touch?.kind==='target'||d*(b.open-t.targets[0])>=0)){exit(t.targets[0],1,'target');t.hits=1;}
  else if(d*(extreme-t.stop)<=0)exit(d*(b.open-t.stop)<0?b.open:t.stop,t.left,'stop');
@@ -137,7 +138,10 @@ async function risingInterest(symbol,request=fetchJson,clock=Date.now){
 function hasSignal(t,s){
  return t.market===s.tradeType && t.symbol===s.symbol && t.side===s.side && t.signalCandleAt===s.signalCandleAt;
 }
-async function cycle(p,runtimes,now=Date.now(),deps={}){
+// A trial supplies its own screen over the shared snapshot, never changes the
+// primary signals, and uses the same time, risk, liquidity and execution gates.
+async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
+ const version=trialScreen?()=>'X8':rulesFor;
  const clock=deps.clock||Date.now;
  const getDepth=deps.depth||depth, check=deps.confirm||confirm;
  const skipped={}, byMarket={spot:{},futures:{}};
@@ -152,22 +156,29 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
  for(const market of Object.keys(decisions)){
   for(const [symbol,d] of Object.entries(p.decisions?.[market]||{})){
    const age=now-(Date.parse(d.signalCandleAt)+1);
-   if(d.rules===rulesFor(market)&&age>=0&&age<900000)decisions[market][symbol]=d;
+   if(d.rules===version(market)&&age>=0&&age<900000)decisions[market][symbol]=d;
   }
  }
  function rejected(s,code){
   count(s.tradeType,code);
-  decisions[s.tradeType][s.symbol]={status:'rejected',reason:code,at:clock(),rules:rulesFor(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
+  decisions[s.tradeType][s.symbol]={status:'rejected',reason:code,at:clock(),rules:version(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
  }
  for(const t of [...p.active]){
   const rt=runtimes.find(r=>r.market===t.market);
   if(t.cursor+minute>now)continue;
-  const bars=await rt.fetch1m(t.symbol,t.cursor,now);
-  const rates=t.market==='futures'?await fetchJson(url+'/fapi/v1/fundingRate?'+new URLSearchParams({symbol:t.symbol,startTime:t.cursor,endTime:now})): [];
+  // A 48-hour position can span three provider pages after downtime.
+  // Stop at the first complete minute whose opening can settle the time exit.
+  const expiry=Math.ceil((t.start+holdingTime(t))/minute)*minute;
+  const until=Math.min(now,expiry+minute);
+  const rates=t.market==='futures'?await (deps.fetchJson||fetchJson)(url+'/fapi/v1/fundingRate?'+new URLSearchParams({symbol:t.symbol,startTime:t.cursor,endTime:until})): [];
   if(!Array.isArray(rates))throw Error('funding unavailable');
-  for(const b of bars){
-   if(b.closeTime>=now)break;
-   pending.push({t,b,rates});
+  for(let from=t.cursor;from+minute<=until;from+=1000*minute){
+   const bars=await rt.fetch1m(t.symbol,from,Math.min(until,from+1000*minute-1));
+   for(const b of bars){
+    if(b.closeTime>=until)break;
+    pending.push({t,b,rates});
+   }
+   if(bars.length<1000)break;
   }
  }
  for(const {t,b,rates} of pending.sort((x,y)=>x.b.openTime-y.b.openTime)){
@@ -187,11 +198,12 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
   const scan=snapshots[index];
   if(!scan.dataHealth?.ok){skip('offline');continue;}
   refs[rt.market]=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
-  const breadth=breadthOf(scan.tickers,rt.market);
-  for(const s of scan.active){
+  const breadth=trialScreen?null:breadthOf(scan.tickers,rt.market);
+  const candidates=trialScreen?trialScreen(scan,rt.market,skip):scan.active;
+  for(const s of candidates){
    if(s.tradeType!==rt.market){skip('invalid_signal');continue;}
    const previous=decisions[rt.market][s.symbol];
-   if(previous?.rules===rulesFor(rt.market)&&previous.signalCandleAt===s.signalCandleAt&&
+   if(previous?.rules===version(rt.market)&&previous.signalCandleAt===s.signalCandleAt&&
       previous.side===s.side&&previous.status==='rejected'){
     decisions[rt.market][s.symbol]=previous;skip(previous.reason);continue;
    }
@@ -201,7 +213,7 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
    const timing=delayReason(Date.parse(s.signalCandleAt)+1,clock());
    if(timing){rejected(s,timing);continue;}
    if(refs[rt.market]?.signalCandleAt!==s.signalCandleAt){rejected(s,'unsynced');continue;}
-   const why=reason(s,scan,breadth);
+   const why=trialScreen?null:reason(s,scan,breadth);
    if(why){rejected(s,why);continue;}
    // A ticker ranks candidates only. Price and size are checked again on the actual book.
    const estimate=plan(s,s.currentPrice);
@@ -234,11 +246,11 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
   const invalid=pathReason(s,rows,at);
   if(invalid||at-requested>5000){skip(invalid||'history_missing');continue;}
   if(!(at-Date.parse(s.currentPriceAt)>=-1000&&at-Date.parse(s.currentPriceAt)<360000)){skip('stale');continue;}
-  if(enter(p,s,at,skip))p.seen[key]=s.signalCandleAt;
+  if(enter(p,s,at,skip,!!trialScreen))p.seen[key]=s.signalCandleAt;
  }
  p.depthHealth={};
  p.marketFeeds={};
- await Promise.all(runtimes.map(async ({market})=>{
+ if(!trialScreen)await Promise.all(runtimes.map(async ({market})=>{
   const btc=refs[market];
   const [probe,bookCheck]=btc?.flow?await Promise.all([
     check({...btc,tradeType:market,side:btc.flow.close>btc.flow.open?'LONG':'SHORT'}),
@@ -272,6 +284,9 @@ function report(p,market){
  const open=p.active.filter(t=>t.market===market),closed=p.closed.filter(t=>t.market===market);
  const unreal=t=>direction(t)*t.size*t.left*(t.mark/t.price-1);
  const current=rulesFor(market);
+ const qualified=closed.filter(t=>t.rules===current && t.qualifiedAtEntry===true);
+ const qualifiedClosed={n:qualified.length,wins:qualified.filter(t=>t.net>0).length,
+   net:qualified.reduce((v,t)=>v+t.net,0)};
  const versions=new Set([current,...[...open,...closed].map(t=>t.rules||'legacy')]);
  const byRules=Array.from(versions,rules=>{
    const match=t=>(t.rules||'legacy')===rules;
@@ -280,7 +295,7 @@ function report(p,market){
      net:done.reduce((sum,t)=>sum+t.net,0)};
  });
  const sides=market==='spot'?['LONG']:['LONG','SHORT'];
- return {current,byRules,evidence:sides.map(side=>evidence(closed,market,side)),
+ return {current,byRules,qualifiedClosed,evidence:sides.map(side=>evidence(closed,market,side)),
  comparison:market==='futures'?comparison(closed):null,results:results(closed.filter(t=>t.rules===current)),targetR,maxRiskUsd,decisions:p.decisions?.[market]||{},marketSkipped:p.skippedByMarket?.[market],depthHealth:p.depthHealth?.[market],feeds:p.marketFeeds?.[market]??(market==="futures"?p.feeds:null),feedMarket:p.marketFeeds?.[market]?market:null,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
  paused:pause(p,Date.now()),count:closed.length,net:closed.reduce((n,t)=>n+t.net,0),
  history:['LONG','SHORT'].map(side=>{const a=closed.filter(t=>t.side===side);return {side,n:a.length,rate:a.length>=30?a.filter(t=>t.net>0).length/a.length:null};})};
