@@ -1,40 +1,36 @@
 'use strict';
 
-// Price a simulated round trip using the same costs and partial fills as the journal.
-// The ladder is a best-case target scenario, not an estimate of expected profit.
+// New trades use one exit. Only pre-migration positions use the historical weights.
+const targetR = 1.25, maxRiskUsd = 5;
 const fee = 0.001, slip = 0.0005;
 const spotWeights = Object.freeze([.4,.3,.3]);
 const futureWeights = Object.freeze([.5,.25,.25]);
 const weights = rules => rules === 'F4' || rules === 'F5' ? futureWeights : spotWeights;
-const rulesFor = market => market === 'futures' ? 'F5' : 'S5';
+const rulesFor = market => market === 'futures' ? 'F6' : 'S6';
 
+// Solve the complete round trip for a *net* payoff before any funding.
+// d*(fill - price)/price - fee*(1 + fill/price) = targetR * loss
 function plan(s, quote) {
   const f = s.tradeType === 'futures', d = s.side === 'LONG' ? 1 : -1;
   if ((!f && s.tradeType !== 'spot') || (d < 0 && (!f || s.side !== 'SHORT'))) return null;
-  const {entryPrice,stopPrice,takeProfit1,takeProfit2,takeProfit3} = s;
-  if (![quote,entryPrice,stopPrice,takeProfit1,takeProfit2,takeProfit3,s.indicators?.atr]
-      .every(x => Number.isFinite(x) && x > 0)) return null;
+  const {entryPrice,stopPrice} = s;
+  if (![quote,entryPrice,stopPrice,s.indicators?.atr].every(x => Number.isFinite(x) && x > 0)) return null;
   const price = quote * (1 + d * slip);
-  if (d * (entryPrice - stopPrice) <= 0 ||
-      Math.abs(quote-entryPrice) > .25 * Math.abs(entryPrice-stopPrice) ||
-      d * (takeProfit1-price) <= price*2*(fee+slip)) return null;
-  const first = f ? (price+takeProfit1)/2 : takeProfit1;
-  if (f && d*(first-price) < price*.0055) return null;
-  if (d*(takeProfit2-takeProfit1) <= 0 || d*(takeProfit3-takeProfit2) <= 0) return null;
-  const targets = [first,takeProfit2,takeProfit3], rules = rulesFor(s.tradeType);
-  function netAt(level) {
-    const fill = level * (1-d*slip);
-    return d*(fill-price)/price - fee*(1+fill/price);
-  }
-  const loss = -netAt(stopPrice);
-  const gain = targets.reduce((sum,x,i) => sum + weights(rules)[i]*netAt(x),0);
-  if (!(loss > 0 && Number.isFinite(gain/loss))) return null;
-  return {price,targets,rules,loss,netR:gain/loss};
+  const distance = d * (entryPrice - stopPrice);
+  if (!(distance > 0 && d * (price - stopPrice) > 0) || Math.abs(quote-entryPrice) > .25*distance) return null;
+  const exitFactor = (d-fee)*(1-d*slip);
+  const loss = d + fee - exitFactor*stopPrice/price;
+  const target = price*(d + fee + targetR*loss)/exitFactor;
+  if (!(loss>0 && target>0 && Number.isFinite(target) && d*(target-price)>0)) return null;
+  // Reject an expensive/delayed fill rather than stretching the target indefinitely.
+  // The limit uses the original signal and its volatility-based stop (1.6 ATR).
+  const requiredMove = Math.abs(target-entryPrice)/distance;
+  return {price,targets:[target],rules:rulesFor(s.tradeType),loss,netR:targetR,requiredMove};
 }
 
 function comparePicks(a,b) {
-  return Math.round(b.score*100)-Math.round(a.score*100) ||
-    b.estimatedR-a.estimatedR || a.symbol.localeCompare(b.symbol) || a.tradeType.localeCompare(b.tradeType);
+  return b.score-a.score || a.requiredMove-b.requiredMove ||
+    a.symbol.localeCompare(b.symbol) || a.tradeType.localeCompare(b.tradeType);
 }
 
 function sameWave(p,s) {
@@ -53,4 +49,4 @@ function liquid(s,now,size) {
     s.currentPrice === (s.side==='LONG' ? x.books[0].ask : x.books[0].bid);
 }
 
-module.exports = {plan,comparePicks,sameWave,liquid,fee,slip,weights,rulesFor};
+module.exports = {plan,comparePicks,sameWave,liquid,fee,slip,weights,rulesFor,maxRiskUsd,targetR};

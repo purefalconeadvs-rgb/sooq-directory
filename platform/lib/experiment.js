@@ -29,7 +29,7 @@ function selectSignals(signals,history,now=Date.now()){
  }
  return {accepted,skipped};
 }
-async function runExperimentCycle({runtimes,now=Date.now()}){
+async function runExperimentCycle({runtimes,now=Date.now(),archiveOnly=true}){
  const store=runtimes[0].getPaperStore(),ctx=runtimes[0].ctx,lock=ctx+':v2:portfolio',owner='v2-'+process.pid;
  if(!await store.acquireLease(lock,owner,180000,now))return {ran:false,reason:'another_cycle_running'};
  let failure=null;
@@ -39,10 +39,12 @@ async function runExperimentCycle({runtimes,now=Date.now()}){
    await runTick({store,env:rt.paperEnv,market:rt.market,getSignals:async()=>({opportunities:[]}),fetch1m:rt.fetch1m,fetch1s:rt.fetch1s});
    for(const variant of ['risk','control']){
     const env=namespace(ctx,rt.market,variant);
-    await store.activate(env,now);
+    if(!archiveOnly)await store.activate(env,now);
     await runTick({store,env,market:rt.market,getSignals:async()=>({opportunities:[]}),fetch1m:rt.fetch1m,fetch1s:rt.fetch1s});
    }
   }
+  // Deployed V1/V2 journals settle outstanding positions only. Replay is opt-in for fixtures.
+  if(archiveOnly)return {ran:true,accepted:0,archiveOnly:true};
   const history=(await Promise.all(runtimes.map(rt=>store.listTrades(namespace(ctx,rt.market),{limit:5000})))).flat();
   const candidates=[];
   for(const rt of runtimes){

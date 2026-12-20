@@ -71,3 +71,44 @@ time { font-variant-numeric:tabular-nums; white-space:nowrap; unicode-bidi:isola
 .trade-times,.trade-facts { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:.85rem; font-variant-numeric:tabular-nums }
 .trade-times { color:var(--muted) }
 .trade-times time { color:var(--ink) }
+
+/* Single-target signals and the current simulation journal. */
+.level-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.level-cell span { white-space:normal; overflow-wrap:anywhere }
+.signal-info { display:grid; justify-items:start; gap:4px }
+.selection { display:inline-flex; gap:6px; align-items:center; padding:3px 9px; border-radius:8px; background:var(--panel-2); color:var(--muted); font-size:.78rem; font-weight:650 }
+.selection::before { content:""; width:6px; height:6px; flex:none; background:currentColor; border-radius:50% }
+.selection-entered,.journal-tag { color:var(--accent); background:var(--accent-soft) }
+.selection-pending { color:var(--amber) }
+#dashboard-entries:empty { display:none }
+#dashboard-entries .section-heading { flex-wrap:wrap; margin-bottom:8px }
+#dashboard-entries .paper-list { margin-bottom:0 }
+.journal-header,.journal-equity { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px }
+.journal-tag { display:inline-block; font:600 .8rem var(--mono); border-radius:7px; padding:3px 8px; margin-bottom:5px; direction:ltr }
+.journal-header h2 { font-size:1.25rem }
+.journal-metrics { display:grid; grid-template-columns:1.6fr 1fr 1fr 1fr; gap:10px; margin:5px 0 }
+.journal-metric { display:grid; align-content:space-between; gap:8px; border-radius:12px; background:var(--panel-2); padding:12px 16px; min-width:0; overflow-wrap:anywhere }
+.journal-metric span { font-size:.85rem; color:var(--muted) }
+.journal-metric strong { font:600 1.2rem var(--mono) }
+.journal-group,.journal-fold,.comparison-journals { min-width:0 }
+.journal-empty { margin-block:8px; padding:12px 14px; border-inline-start:3px solid var(--line); color:var(--muted); font-size:.9rem }
+.journal-equity { padding:12px 16px; border-radius:10px; background:var(--input); color:var(--muted); font-size:.875rem }
+.journal-equity strong { color:var(--ink); font-family:var(--mono) }
+.row-net { margin-inline-start:auto; font-size:.94rem }
+.journal-fold,.execution-details { border-top:1px solid var(--line); padding-top:8px }
+.journal-fold p,.comparison-journals>p { margin:10px 0; font-size:.87rem; line-height:1.75 }
+.journal-fold summary,.comparison-journals summary,.execution-details summary { cursor:pointer; font-weight:600; color:var(--accent); line-height:1.7 }
+.execution-details summary { font-size:.8rem; color:var(--muted) }
+.execution-details .trade-facts { margin-top:8px }
+@media(max-width:740px) {
+  .journal-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .journal-metric { padding:10px }
+  .journal-metric strong { font-size:1.05rem }
+  .row-net { width:100%; margin-inline-start:0 }
+  .trade-times { display:grid; gap:4px }
+  .comparison-journals .perf-toolbar label { max-width:100% }
+  .comparison-journals .perf-toolbar select { max-width:100% }
+}
+.journal-warning { border-inline-start:3px solid var(--amber); padding:7px 12px; color:var(--amber); font-size:.85rem; line-height:1.6 }
+.signal-reference { display:flex; align-items:center; gap:10px; font-size:.83rem; color:var(--muted) }
+.signal-reference bdi { color:var(--ink); font:500 .84rem var(--mono) }

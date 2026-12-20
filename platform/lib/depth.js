@@ -1,7 +1,8 @@
 'use strict';
 const {fetchJson, DATA_API} = require('./binance');
 
-const LEVELS = 20, BAND_BPS = 10, MAX_AGE = 5000;
+const LEVELS = 20, MAX_AGE = 5000;
+const {slip} = require('./entryPlan');
 const requestOptions = {timeoutMs: 3000, retries: 0};
 const contracts = new WeakMap();
 const fail = error => ({ok: false, error});
@@ -39,7 +40,7 @@ function side(rows, sign, size) {
     if (!(price > 0 && quantity > 0) || (last && sign * (price - last) <= 0)) return null;
     best ??= price;
     last = price;
-    if (Math.abs(price / best - 1) <= BAND_BPS / 10000 + 1e-12) usd += price * quantity * size;
+    if (Math.abs(price / best - 1) <= slip + 1e-12) usd += price * quantity * size;
   }
   return Number.isFinite(usd) && usd > 0 ? {best, usd} : null;
 }

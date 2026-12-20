@@ -30,13 +30,11 @@ server.listen(Number(process.env.PORT||4055),'0.0.0.0',()=>console.log('STMR Rai
 let timer,busy=false;
 if(process.env.PAPER_MONITOR_ENABLED==='true'){
  const {createRuntime}=await import('../platform/lib/runtime.js');
- const {runTick}=await import('../platform/lib/paperTracker.js');
+ const {runExperimentCycle}=await import('../platform/lib/experiment.js');
  const runtimes=['spot','futures'].map(market=>createRuntime(process.env.CONTEXT,{getStore,getDatabase,market}));
  const tick=async()=>{if(busy)return;busy=true;try{
-  const {runExperimentCycle}=await import('../platform/lib/experiment.js');
-  console.log('Demo v2 cycle',JSON.stringify(await runExperimentCycle({runtimes})));
-
- }finally{busy=false;}};
+  await runExperimentCycle({runtimes,archiveOnly:true});
+ }catch(e){console.error('Archive settlement failed',e.name);}finally{busy=false;}};
  timer=setInterval(tick,300000);
  const {runV3}=await import('./v3.mjs');
  const update=()=>runV3(runtimes).catch(e=>console.error('V3 cycle failed',e.name));

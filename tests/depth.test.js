@@ -28,7 +28,7 @@ function fixture(s = signal()) {
   return {a, b, c, meta, request, calls};
 }
 
-test('cash books use exact quote, comparable levels and only near-touch liquidity', async () => {
+test('cash books use exact quote, comparable levels and only liquidity inside the 5bp slippage budget', async () => {
   const s = signal('spot', 'USDC'), {request, calls} = fixture(s);
   const r = await depth(s, request, clock);
   assert.equal(r.ok, true);
@@ -38,8 +38,8 @@ test('cash books use exact quote, comparable levels and only near-touch liquidit
   assert.equal(r.books[0].ts, null);
   assert.equal(r.books[0].bid, 99.99);
   assert.equal(r.books[0].ask, 100.01);
-  assert.ok(Math.abs(r.books[0].bidUsd - 1998.9) < 1e-7);
-  assert.ok(Math.abs(r.books[0].askUsd - 1100.66) < 1e-7);
+  assert.ok(Math.abs(r.books[0].bidUsd - 999.7) < 1e-7);
+  assert.ok(Math.abs(r.books[0].askUsd - 600.21) < 1e-7);
   assert.ok(r.books.every(q => q.bidUsd === r.books[0].bidUsd && q.imbalance > 0 && q.spreadBps < 3));
   assert.equal(calls.length, 4);
   assert.ok(calls.every(u => u.includes('USDC') && !u.includes('SWAP')));

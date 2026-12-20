@@ -15,7 +15,7 @@ const { analyzeSymbol, buildRadar } = require("./analyze");
 const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
 const { isExcludedRow } = require("./stablecoins");
 
-const CACHE_SCHEMA_VERSION = 5;
+const CACHE_SCHEMA_VERSION = 6;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -117,7 +117,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
         signalPrice: signal.entryPrice,
         signalCandleAt: last15 ? new Date(last15.closeTime).toISOString() : null,
         product: market === "futures" ? "USD-M perpetual" : "cash spot",
-        funding: market === "futures" ? {available: !!fundingValid, lastFundingRate: fundingValid ? Number(premium.lastFundingRate) : null, observedAt: fundingValid ? new Date(Number(premium.time)).toISOString() : null, nextFundingTime: fundingValid && Number(premium.nextFundingTime)>0 ? new Date(Number(premium.nextFundingTime)).toISOString() : null, source: "fapi.binance.com/fapi/v1/premiumIndex", note: "Latest reported funding rate; future settlement is not guaranteed. Funding is not included in demo P&L."} : null,
+        funding: market === "futures" ? {available: !!fundingValid, lastFundingRate: fundingValid ? Number(premium.lastFundingRate) : null, observedAt: fundingValid ? new Date(Number(premium.time)).toISOString() : null, nextFundingTime: fundingValid && Number(premium.nextFundingTime)>0 ? new Date(Number(premium.nextFundingTime)).toISOString() : null, source: "fapi.binance.com/fapi/v1/premiumIndex", note: "Latest reported funding rate; future settlement is not guaranteed. Settled funding is included in the current simulation."} : null,
         // analyze.js derives `name` by stripping "USDT"; use the exchange's own baseAsset instead.
         name: c.baseAsset,
         baseAsset: c.baseAsset,
@@ -173,8 +173,8 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
     market,
     fundingError,
     note: {
-      ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول على Binance ${market}). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
-      en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING Binance ${market} pairs). Stable/stable pairs are excluded before analysis.`,
+      ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول في سوق ${market}). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
+      en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING ${market} pairs). Stable/stable pairs are excluded before analysis.`,
     },
   };
 

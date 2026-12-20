@@ -14,6 +14,7 @@ const {
   volumeRatio,
 } = require("./indicators");
 
+const {plan, rulesFor} = require("./entryPlan");
 const TIMEFRAMES = ["5m", "15m", "30m", "1h", "4h", "1d"];
 
 function riskFromAtr(price, atrVal) {
@@ -217,16 +218,10 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
 
   const stop =
     side === "LONG" ? price - stopDist : side === "SHORT" ? price + stopDist : null;
-  const tp1 =
-    side === "LONG" ? price + stopDist * 1.0 : side === "SHORT" ? price - stopDist * 1.0 : null;
-  const tp2 =
-    side === "LONG" ? price + stopDist * 1.8 : side === "SHORT" ? price - stopDist * 1.8 : null;
-  const tp3 =
-    side === "LONG" ? price + stopDist * 2.6 : side === "SHORT" ? price - stopDist * 2.6 : null;
-
-  const reward = tp2 != null && stop != null ? Math.abs(tp2 - price) : 0;
-  const risk = stop != null ? Math.abs(price - stop) : 0;
-  const rr = risk > 0 ? reward / risk : null;
+  const tradeType = meta.tradeType || "spot";
+  const indicative = plan({tradeType,side,entryPrice:price,stopPrice:stop,indicators:{atr:a}},price);
+  const feasible = indicative && indicative.requiredMove <= 2;
+  const strategyVersion = rulesFor(tradeType);
 
   const issuedAt = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
@@ -237,17 +232,17 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   ];
 
   const strengthMethod = {
-    ar: "مجموع أوزان: EMA/SMA + RSI + MACD + بولينجر + VWAP + حجم + انحياز إطار أعلى (حد أدنى 0.62 للدخول)",
-    en: "Weighted sum: EMA/SMA + RSI + MACD + Bollinger + VWAP + volume + HTF bias (min 0.62 to enter)",
+    ar: "مجموع أوزان: EMA/SMA + RSI + MACD + بولينجر + VWAP + حجم + انحياز إطار أعلى (حد الترشيح 62، والدخول التجريبي من 80 بعد الفحص)",
+    en: "Weighted sum: EMA/SMA + RSI + MACD + Bollinger + VWAP + volume + HTF bias (62 to screen, 80 plus checks for simulated entry)",
   };
 
   return {
-    strategyVersion: "v2",
+    strategyVersion,
     scoreMaximum: meta.tradeType === "futures" ? 89 : 86,
-    id: `v2:${meta.tradeType || "spot"}:${symbol}:${issuedAt}`,
+    id: `${strategyVersion}:${tradeType}:${symbol}:${issuedAt}`,
     symbol,
     name: symbol.replace("USDT", "").replace("BUSD", ""),
-    venue: "Binance",
+    venue: tradeType,
     market: "crypto",
     tradeType: meta.tradeType || "spot",
     side,
@@ -258,11 +253,9 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     currentPrice: price,
     entryZone,
     entryPrice: price,
-    takeProfit1: tp1,
-    takeProfit2: tp2,
-    takeProfit3: tp3,
+    target: feasible ? indicative.targets[0] : null,
     stopPrice: stop,
-    riskReward: rr,
+    riskReward: feasible ? indicative.netR : null,
     riskLevel: riskFromAtr(price, a),
     reasons,
     failFactors,
@@ -341,8 +334,8 @@ function buildRadar(opportunities, tickers) {
     topMovers: movers,
     heatmap: heat,
     methodology: {
-      ar: "الرادار مبني على بيانات Binance الفعلية فقط: حجم نسبي، اختراق دعم/مقاومة محلي، وزخم 24س.",
-      en: "Radar uses real Binance data only: relative volume, local S/R breaks, 24h momentum.",
+      ar: "الرادار مبني على بيانات السوق الفعلية وتشمل حجم نسبي، اختراق دعم/مقاومة محلي، وزخم 24س.",
+      en: "Radar tracks relative volume, local breakouts and 24-hour momentum.",
     },
   };
 }

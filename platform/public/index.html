@@ -92,6 +92,7 @@
               <article class="stat"><span data-i18n="statSource">السوق</span><strong id="stat-source">—</strong></article>
             </div>
             <p id="coverage-line" class="muted coverage-line"></p>
+            <section id="dashboard-entries" aria-live="polite"></section>
             <section class="opportunities-section">
               <div class="section-heading"><div><h2 data-i18n="navOpps">الفرص</h2><p id="result-count" class="muted">—</p></div><div class="view-switch" role="group" aria-label="Display mode"><button type="button" id="view-cards" class="chip active" data-i18n="viewCards">بطاقات</button><button type="button" id="view-table" class="chip" data-i18n="viewTable">جدول</button></div></div>
               <div class="toolbar"><div class="search-field"><span aria-hidden="true">⌕</span><input id="symbol-search" type="search" data-i18n-placeholder="searchSymbol" placeholder="ابحث عن عملة" aria-label="Search symbol" /></div><div class="filters" id="filters"></div></div>
@@ -102,11 +103,10 @@
                   <tr>
                     <th data-i18n="colSymbol">الأصل</th>
                     <th data-i18n="issuedUae">صدور الإشارة بتوقيت الإمارات</th>
+                    <th data-i18n="selection">حالة الفحص</th>
                     <th data-i18n="colSide">الاتجاه</th>
                     <th data-i18n="colEntry">دخول</th>
-                    <th>TP1</th>
-                    <th>TP2</th>
-                    <th>TP3</th>
+                    <th data-i18n="colTarget">الهدف</th>
                     <th data-i18n="colStop">وقف</th>
                     <th data-i18n="colRR">R:R</th>
                     <th data-i18n="colScore">القوة</th>
@@ -167,26 +167,27 @@
           <section class="panel" data-panel-view="performance">
             <div class="demo-banner" role="note"><strong>ديمو – تداول تجريبي، لا أموال حقيقية</strong><span lang="en" dir="ltr">Demo – paper trading, no real money</span></div>
             <section id="v3" class="block" aria-live="polite"></section>
-            <div class="section-heading"><div><h2 data-i18n="comparisonTitle"></h2><p class="muted" data-i18n="comparisonNote"></p></div></div>
-            <div class="perf-toolbar">
-              <label><span>السجل / Journal</span><select id="perf-variant"><option value="risk">V2 — مخاطرة محدودة</option><option value="control">V2 — مقارنة بحجم ثابت</option><option value="legacy">V1 — السجل السابق</option></select></label>
-              <label><span>الدرجات / Scores</span><select id="perf-score"><option value="all">الكل / All</option><option value="80">٨٠ فأعلى / 80+</option></select></label>
-              <label class="perf-day"><span data-i18n="perfDay">اليوم (توقيت الإمارات)</span><select id="perf-day"></select></label>
-              <div class="perf-actions">
-                <button type="button" id="perf-reload" class="btn ghost" data-i18n="perfReload">تحديث</button>
-                <button type="button" id="perf-tick" class="btn ghost" data-i18n="perfTick">فحص يدوي محدود</button>
-                <button type="button" id="perf-activate" class="btn primary" data-i18n="perfActivate" hidden>بدء التتبع التجريبي</button>
+            <details class="block comparison-journals">
+              <summary data-i18n="comparisonTitle"></summary>
+              <p class="muted" data-i18n="comparisonNote"></p>
+              <div class="perf-toolbar">
+                <label><span>السجل / Journal</span><select id="perf-variant"><option value="risk">V2 — مخاطرة محدودة</option><option value="control">V2 — مقارنة بحجم ثابت</option><option value="legacy">V1 — السجل السابق</option></select></label>
+                <label><span>الدرجات / Scores</span><select id="perf-score"><option value="all">الكل / All</option><option value="80">٨٠ فأعلى / 80+</option></select></label>
+                <label class="perf-day"><span data-i18n="perfDay">اليوم (توقيت الإمارات)</span><select id="perf-day"></select></label>
+                <div class="perf-actions">
+                  <button type="button" id="perf-reload" class="btn ghost" data-i18n="perfReload">تحديث</button>
+                </div>
               </div>
-            </div>
-            <div id="perf-status" class="notice perf-status" aria-live="polite"></div>
-            <div id="perf-cards" class="stat-row"></div>
-            <div id="perf-rates" class="stat-row perf-rates"></div>
-            <p id="perf-note" class="muted"></p>
-            <section class="paper-list-section">
-              <div class="section-heading"><h2 data-i18n="perfTrades">الصفقات التجريبية لليوم</h2></div>
-              <div id="perf-trades" class="paper-list"></div>
-            </section>
-            <details class="block"><summary data-i18n="perfAssumptions">افتراضات المحاكاة</summary><ul id="perf-assumptions" class="assumption-list"></ul></details>
+              <div id="perf-status" class="notice perf-status" aria-live="polite"></div>
+              <div id="perf-cards" class="stat-row"></div>
+              <div id="perf-rates" class="stat-row perf-rates"></div>
+              <p id="perf-note" class="muted"></p>
+              <section class="paper-list-section">
+                <div class="section-heading"><h2 data-i18n="perfTrades">الصفقات التجريبية لليوم</h2></div>
+                <div id="perf-trades" class="paper-list"></div>
+              </section>
+              <details class="block"><summary data-i18n="perfAssumptions">افتراضات المحاكاة</summary><ul id="perf-assumptions" class="assumption-list"></ul></details>
+            </details>
           </section>
 
           <section class="panel" data-panel-view="forex">

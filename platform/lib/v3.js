@@ -3,7 +3,8 @@ const {fetchJson}=require('./binance');
 const {dubaiDay}=require('./paperTracker');
 const {confirm}=require('./confirmation');
 const {depth}=require('./depth');
-const {plan,comparePicks,sameWave,liquid,fee,slip,weights,rulesFor}=require('./entryPlan');
+const {plan,comparePicks,sameWave,liquid,fee,slip,weights,rulesFor,maxRiskUsd,targetR}=require('./entryPlan');
+const {entryMinute}=require('./entryMinute');
 const minute=60000;
 const direction=s=>s.side==='LONG'?1:-1;
 const metrics=()=>({cash:1000,active:[],closed:[],days:{},last:0,seen:{}});
@@ -18,13 +19,28 @@ function pause(p,now){
  return !!p.stoppedDays?.[dubaiDay(now)] || (p.days[dubaiDay(now)]||0)<=-30 ||
   (last.length===3&&last.every(t=>t.net<0)&&now-last[0].exit<7200000);
 }
-function reason(s,scan){
+function supports(market,quote){
+ return quote==='USDT'||(market==='spot'&&quote==='USDC');
+}
+// Count each base once using the most liquid eligible quote. Flat or missing
+// observations give no evidence for either side.
+function breadthOf(tickers,market){
+ const assets=new Map();
+ for(const t of tickers){
+  if(!supports(market,t.quoteAsset)||!t.baseAsset||!Number.isFinite(t.change24h))continue;
+  const old=assets.get(t.baseAsset);
+  if(!old||t.usdVolume24h>old.usdVolume24h)assets.set(t.baseAsset,t);
+ }
+ const changes=[...assets.values()].filter(t=>t.change24h!==0);
+ return changes.length?changes.filter(t=>t.change24h>0).length/changes.length:null;
+}
+
+function reason(s,scan,breadth=breadthOf(scan.tickers,s.tradeType)){
  const d=direction(s),i=s.indicators, f=s.flow;
  const btc=scan.opportunities.find(x=>x.symbol==='BTCUSDT');
- const breadth=scan.tickers.filter(x=>x.change24h>0).length/scan.tickers.length;
  if(!btc||!Number.isFinite(breadth)||btc.indicators.htfBias!==s.side||
     (d>0?breadth<.5:breadth>.5))return 'market';
- if(!f||!(s.usdVolume24h>=10000000)||i.atr/s.entryPrice>.025||!(i.volumeRatio>=1))return 'liquidity';
+ if(!f||!Number.isFinite(s.usdVolume24h)||s.usdVolume24h<10000000||!(i.atr>0&&i.atr/s.entryPrice<=.025)||!(i.volumeRatio>=1))return 'liquidity';
  if(!(d*f.pressure>0)||!(d*(f.close-f.open)>0))return 'flow';
  if(d>0){
   if(f.close<=f.previous || (f.high48>f.close && f.high48-f.close<i.atr))return 'resistance';
@@ -35,23 +51,25 @@ function reason(s,scan){
 function enter(p,s,now,skip=()=>{}) {
  const reject=key=>{skip(key);return false;};
  const issued=Date.parse(s.issuedAt), end=Date.parse(s.signalCandleAt)+1;
- if(!(s.score>=.8 && s.score<=1) || s.confirmation?.market!==s.tradeType ||
+ if(!supports(s.tradeType,s.quoteAsset)||!Number.isFinite(s.score)||!(s.score>=.8 && s.score<=1) || s.confirmation?.market!==s.tradeType ||
     s.confirmation?.checks?.length!==2 || s.confirmation.end!==end ||
     !(issued>=end && issued<=now && now-end<900000))return reject('invalid_signal');
  if(sameWave(p,s))return reject('same_wave');
- if(p.active.length>=4||pause(p,now)||p.active.some(t=>t.base===s.baseAsset)||
-    p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<3600000))return reject('risk');
+ if(pause(p,now))return reject('paused');
+ if(p.active.length>=4)return reject('capacity');
+ if(p.active.some(t=>t.base===s.baseAsset))return reject('risk');
+ if(p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<3600000))return reject('cooldown');
  const order=plan(s,s.currentPrice);
  if(!order)return reject('levels');
- if(order.netR<1)return reject('net_reward');
+ if(order.requiredMove>2)return reject('net_reward');
  const leverage=s.tradeType==='futures'?10:1;
  const available=p.cash-p.active.reduce((n,t)=>n+t.size*t.left/t.leverage,0);
- const size=Math.min(100*leverage,10/order.loss,available/(1/leverage+fee));
+ const size=Math.min(100*leverage,maxRiskUsd/order.loss,available/(1/leverage+fee));
  if(!(size>1))return reject('risk');
  if(!liquid(s,now,size))return reject('depth_size');
- const t={market:s.tradeType,symbol:s.symbol,base:s.baseAsset,side:s.side,score:Math.round(s.score*100),
+ const t={market:s.tradeType,symbol:s.symbol,base:s.baseAsset,side:s.side,score:Math.floor(s.score*100+1e-9),
   issuedAt:s.issuedAt,signalCandleAt:s.signalCandleAt,signalId:s.id,
-  start:now,cursor:Math.ceil((now+1)/minute)*minute,leverage,size,price:order.price,stop:s.stopPrice,
+  start:now,cursor:Math.floor(now/minute)*minute,leverage,size,price:order.price,stop:s.stopPrice,
   targets:order.targets,atr:s.indicators.atr,left:1,hits:0,initialStop:s.stopPrice,
   net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow.pressure,
   rules:order.rules,confirmation:s.confirmation,depth:s.depth,netR:order.netR,plannedLoss:size*order.loss};
@@ -59,22 +77,32 @@ function enter(p,s,now,skip=()=>{}) {
 }
 function advance(p,t,b,rates=[]){
  if(b.openTime!==t.cursor||b.closeTime!==t.cursor+minute-1||![b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close))throw Error('candle gap');
- const d=direction(t);
+ const d=direction(t),single=t.rules===rulesFor(t.market);
+ if(single && (t.targets?.length!==1||!(t.targets[0]>0)||t.left!==1||t.hits!==0))throw Error('invalid single-target position');
+ const touch=single && b.firstTouch;
+ const at=touch ? touch.at : Math.max(t.start,b.openTime);
+ if(touch && !(at>t.start && at<=b.closeTime))throw Error('invalid touch time');
+ if(b.entryMinuteUncertain)t.entryMinuteUncertain=true;
  for(const r of rates){
-  if(r.fundingTime<t.cursor||r.fundingTime>=t.cursor+minute)continue;
+  if((touch&&r.fundingTime>at)||r.fundingTime<=t.start||r.fundingTime<t.cursor||r.fundingTime>=t.cursor+minute)continue;
   const cost=-d*t.size*t.left*Number(r.fundingRate)*Number(r.markPrice)/t.price;
   if(!Number.isFinite(cost)||!(Number(r.markPrice)>0))throw Error('funding missing');
   book(p,t,cost,r.fundingTime);t.funding+=cost;
  }
  function exit(raw,portion,why){
   const px=raw*(1-d*slip),qty=t.size*portion/t.price,cost=qty*px*fee;
-  book(p,t,d*qty*(px-t.price)-cost,b.openTime);t.fees+=cost;t.left-=portion;
-  if(t.left<1e-8){t.exit=b.openTime;t.why=why;t.left=0;}
+  book(p,t,d*qty*(px-t.price)-cost,at);t.fees+=cost;t.left-=portion;
+  if(t.left<1e-8){t.exit=at;t.why=why;t.exitPrice=px;t.left=0;}
  }
  const extreme=d>0?b.low:b.high;
  if(b.openTime>=t.start+14400000)exit(b.open,t.left,'time');
+ // A known opening gap takes precedence. Inside an ambiguous candle assume stop first.
+ else if(single&&(touch?.kind==='target'||d*(b.open-t.targets[0])>=0)){exit(t.targets[0],1,'target');t.hits=1;}
  else if(d*(extreme-t.stop)<=0)exit(d*(b.open-t.stop)<0?b.open:t.stop,t.left,'stop');
- else{
+ else if(single){
+  if(d*((d>0?b.high:b.low)-t.targets[0])>=0){exit(t.targets[0],1,'target');t.hits=1;}
+ }else{
+  // Existing positions must settle under their original partial-fill rules.
   while(t.hits<3&&d*((d>0?b.high:b.low)-t.targets[t.hits])>=0){
    exit(t.targets[t.hits],weights(t.rules)[t.hits],'target');t.hits++;
   }
@@ -87,6 +115,21 @@ function advance(p,t,b,rates=[]){
  t.mark=b.close;t.cursor+=minute;
 }
 const url='https://fapi.binance.com';
+async function risingInterest(symbol,request=fetchJson,clock=Date.now){
+ try{
+  const rows=await request(url+'/futures/data/openInterestHist?'+new URLSearchParams({symbol,period:'5m',limit:2}));
+  if(!Array.isArray(rows)||rows.length!==2)return null;
+  const [a,b]=rows,lag=clock()-b.timestamp;
+  if(!rows.every(x=>x.symbol===symbol&&Number.isSafeInteger(x.timestamp)&&
+    ['string','number'].includes(typeof x.sumOpenInterest)&&Number.isFinite(+x.sumOpenInterest)&&+x.sumOpenInterest>0)||
+    b.timestamp-a.timestamp!==300000||!(lag>=0&&lag<900000))return null;
+  const growth=b.sumOpenInterest/a.sumOpenInterest-1;
+  return Number.isFinite(growth)&&growth>0?growth:null;
+ }catch{return null;}
+}
+function hasSignal(t,s){
+ return t.market===s.tradeType && t.symbol===s.symbol && t.side===s.side && t.signalCandleAt===s.signalCandleAt;
+}
 async function cycle(p,runtimes,now=Date.now(),deps={}){
  const getDepth=deps.depth||depth, check=deps.confirm||confirm;
  const skipped={}, byMarket={spot:{},futures:{}};
@@ -96,6 +139,11 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
    row[key]=(row[key]||0)+1;
  }
  const pending=[];
+ const decisions={spot:{},futures:{}};
+ function rejected(s,code){
+  count(s.tradeType,code);
+  decisions[s.tradeType][s.symbol]={status:'rejected',reason:code,at:Date.now(),side:s.side,signalCandleAt:s.signalCandleAt};
+ }
  for(const t of [...p.active]){
   const rt=runtimes.find(r=>r.market===t.market);
   if(t.cursor+minute>now)continue;
@@ -109,7 +157,9 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
  }
  for(const {t,b,rates} of pending.sort((x,y)=>x.b.openTime-y.b.openTime)){
    if(!t.left)continue;
-   advance(p,t,b,rates);
+   const first=t.rules===rulesFor(t.market)&&t.start>=b.openTime;
+   const candle=first?await (deps.entryMinute||entryMinute)(t,b):b;
+   advance(p,t,candle,rates);
    if(!t.left){p.closed.push(t);p.active.splice(p.active.indexOf(t),1);}
   }
  for(const t of p.active){
@@ -121,27 +171,27 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
   const scan=await rt.getFreshCache();
   if(!scan.dataHealth?.ok){skip('offline');continue;}
   refs[rt.market]=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
+  const breadth=breadthOf(scan.tickers,rt.market);
   for(const s of scan.active){
-   if(s.tradeType!==rt.market || !(s.score>=.8)||!['USDT','USDC'].includes(s.quoteAsset))continue;
-   const why=reason(s,scan);
-   if(why){skip(why);continue;}
-   // Rank tied grades by net reward at the latest ticker, then reprice at the executable book.
+   if(s.tradeType!==rt.market){skip('invalid_signal');continue;}
+   if(!Number.isFinite(s.score)||s.score<.8||s.score>1){rejected(s,'score');continue;}
+   if(!supports(rt.market,s.quoteAsset)){rejected(s,'quote');continue;}
+   if(p.seen[s.tradeType+':'+s.symbol]===s.signalCandleAt)continue;
+   const why=reason(s,scan,breadth);
+   if(why){rejected(s,why);continue;}
+   // A ticker ranks candidates only. Price and size are checked again on the actual book.
    const estimate=plan(s,s.currentPrice);
-   picks.push({...s,estimatedR:estimate?.netR??0});
+   picks.push({...s,requiredMove:estimate?.requiredMove??Infinity});
   }
  }
  for(const s of picks.sort(comparePicks)){
-  if(p.active.length>=4||pause(p,now))break;
-  const skip=reason=>count(s.tradeType,reason);
+  const skip=code=>rejected(s,code);
+  if(p.active.length>=4){skip('capacity');continue;}
+  if(pause(p,now)){skip('paused');continue;}
   const key=s.tradeType+':'+s.symbol;
-  if(p.seen[key]===s.signalCandleAt)continue;
   if(s.tradeType==='futures'){
-   try{
-    const rows=await fetchJson(url+'/futures/data/openInterestHist?'+new URLSearchParams({symbol:s.symbol,period:'5m',limit:2}));
-    const [a,b]=rows;
-    if(!(a.sumOpenInterest>0&&Number(b.sumOpenInterest)>Number(a.sumOpenInterest)&&b.timestamp-a.timestamp===300000&&Math.abs(Date.now()-b.timestamp)<900000))throw Error();
-    s.oi=b.sumOpenInterest/a.sumOpenInterest-1;
-   }catch{skip('oi');continue;}
+   s.oi=await (deps.risingInterest||risingInterest)(s.symbol);
+   if(!s.oi){skip('oi');continue;}
   }
   s.confirmation=await check(s);
   if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
@@ -151,7 +201,7 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
   const primary=s.depth.books[0];
   s.currentPrice=direction(s)>0?primary.ask:primary.bid;
   const at=Date.now();
-  if(!(Math.abs(at-Date.parse(s.currentPriceAt))<360000)){skip('stale');continue;}
+  if(!(at-Date.parse(s.currentPriceAt)>=-1000&&at-Date.parse(s.currentPriceAt)<360000)){skip('stale');continue;}
   if(enter(p,s,at,skip))p.seen[key]=s.signalCandleAt;
  }
  p.depthHealth={};
@@ -166,8 +216,25 @@ async function cycle(p,runtimes,now=Date.now(),deps={}){
   const both=!!probe?.checks||probe?.error==='divergence';
   p.marketFeeds[market]=probe?.available||[both,both];
  }));
+ p.decisions=decisions;
  p.last=Date.now();p.skipped=skipped;p.skippedByMarket=byMarket;
  return p;
+}
+function results(trades){
+ const ordered=[...trades].sort((a,b)=>a.exit-b.exit);
+ let gain=0,loss=0,fees=0,peak=0,drawdown=0,wins=0,losses=0,uncertain=0;
+ for(const trade of ordered){
+  if(trade.net>0){wins++;gain+=trade.net;}
+  if(trade.net<0){losses++;loss-=trade.net;}
+  fees+=trade.fees;
+  if(trade.entryMinuteUncertain)uncertain++;
+  peak=Math.max(peak,gain-loss);
+  drawdown=Math.max(drawdown,peak-(gain-loss));
+ }
+ return {wins,losses,fees,drawdown,uncertain,
+  mean:ordered.length?(gain-loss)/ordered.length:null,
+  averageWin:wins?gain/wins:null,averageLoss:losses?-loss/losses:null,
+  profitFactor:loss?gain/loss:null};
 }
 function report(p,market){
  const open=p.active.filter(t=>t.market===market),closed=p.closed.filter(t=>t.market===market);
@@ -180,8 +247,8 @@ function report(p,market){
    return {rules,open:open.filter(match).length,count:done.length,wins:done.filter(t=>t.net>0).length,
      net:done.reduce((sum,t)=>sum+t.net,0)};
  });
- return {current,byRules,marketSkipped:p.skippedByMarket?.[market],depthHealth:p.depthHealth?.[market],feeds:p.marketFeeds?.[market]??(market==="futures"?p.feeds:null),feedMarket:p.marketFeeds?.[market]?market:null,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
+ return {current,byRules,results:results(closed.filter(t=>t.rules===current)),targetR,maxRiskUsd,decisions:p.decisions?.[market]||{},marketSkipped:p.skippedByMarket?.[market],depthHealth:p.depthHealth?.[market],feeds:p.marketFeeds?.[market]??(market==="futures"?p.feeds:null),feedMarket:p.marketFeeds?.[market]?market:null,last:p.last,cash:p.cash,equity:p.cash+p.active.reduce((n,t)=>n+unreal(t),0),open,closed:closed.slice(-100).reverse(),skipped:p.skipped,
  paused:pause(p,Date.now()),count:closed.length,net:closed.reduce((n,t)=>n+t.net,0),
  history:['LONG','SHORT'].map(side=>{const a=closed.filter(t=>t.side===side);return {side,n:a.length,rate:a.length>=30?a.filter(t=>t.net>0).length/a.length:null};})};
 }
-module.exports={metrics,reason,enter,advance,cycle,report,pause};
+module.exports={metrics,reason,enter,advance,cycle,report,pause,breadthOf,risingInterest,hasSignal};

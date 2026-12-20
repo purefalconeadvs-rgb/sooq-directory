@@ -35,7 +35,7 @@ test('spot bearish signals cannot open shorts and futures funding cannot influen
  const extra=analyzeSymbol({symbol:'BTCUSDT',candlesByTf,meta:{tradeType:'spot',fundingRate:1}});
  assert.equal(spot.side,'AVOID');assert.equal(spot.stopPrice,null);assert.equal(spot.score,extra.score);assert.equal(extra.fundingRate,null);
  const fut=analyzeSymbol({symbol:'BTCUSDT',candlesByTf,meta:{tradeType:'futures'}});
- assert.equal(fut.side,'SHORT');assert.ok(fut.stopPrice>fut.entryPrice&&fut.takeProfit1<fut.entryPrice);
+ assert.equal(fut.side,'SHORT');assert.equal('takeProfit2' in fut,false);assert.equal(fut.riskReward,1.25);assert.ok(fut.stopPrice>fut.entryPrice&&fut.target!=null&&fut.target<fut.entryPrice);
 });
 test('scan uses supplied market provider; missing funding stays null, never spot substitute',async()=>{
  let candles=0;

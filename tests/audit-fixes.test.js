@@ -55,12 +55,16 @@ test('experiment creates independent matched cohorts, preserves original records
  const old=tradeFromSignal(sig('OLD'),{env:'production:spot',now});old.status='closed';
  await store.insertTrade(old);
  const runtimes=['spot','futures'].map(market=>({ctx:'production',market,paperEnv:'production:'+market,getPaperStore:()=>store,getFreshCache:async()=>({dataHealth:{ok:true},opportunities:[sig('BTC',market)]}),fetch1m:async()=>[],fetch1s:null}));
- await runExperimentCycle({runtimes,now});
+ const settled=await runExperimentCycle({runtimes,now});
+ assert.equal(settled.archiveOnly,true);
+ assert.equal(settled.accepted,0);
+ assert.equal((await store.listTrades(namespace('production','spot'))).length,0);
+ await runExperimentCycle({runtimes,now,archiveOnly:false});
  const risk=await store.listTrades(namespace('production','spot')),control=await store.listTrades(namespace('production','spot','control'));
  assert.equal(risk.length,1);assert.equal(control.length,1);assert.equal(risk[0].signalId,control[0].signalId);
  assert.ok(risk[0].assumptions.notionalUsd<control[0].assumptions.notionalUsd);
  assert.equal((await store.listTrades(namespace('production','futures'))).length,0);
- await runExperimentCycle({runtimes,now});
+ await runExperimentCycle({runtimes,now,archiveOnly:false});
  assert.equal((await store.listTrades(namespace('production','spot'))).length,1);
  assert.equal((await store.listTrades('production:spot'))[0].status,'closed');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}

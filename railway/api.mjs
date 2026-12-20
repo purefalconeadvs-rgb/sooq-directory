@@ -3,7 +3,12 @@ import { getStore, getDatabase } from "./storage.mjs";
 
 const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
-const { analyzeSymbol, buildRadar } = require("../platform/lib/analyze.js");
+const { screened } = require("../platform/lib/screened.js");
+import {readV3} from "./v3.mjs";
+async function dashboard(rt,force=false) {
+  const [cache,journal]=await Promise.all([rt.getFreshCache(force),readV3(rt.ctx,rt.market)]);
+  return screened(cache,journal);
+}
 const binance = require("../platform/lib/binance.js");
 const { namespace: experimentNamespace } = require("../platform/lib/experiment.js");
 const { marketName } = require("../platform/lib/market.js");
@@ -80,7 +85,7 @@ function assistantReply(question, lang, cache) {
   let symbol = symbolMatch ? symbolMatch[0] : null;
   if (symbol && !symbol.endsWith("USDT") && symbol.length <= 5) symbol = `${symbol}USDT`;
   const pool = [...(cache.opportunities || [])];
-  let hit = symbol ? pool.find((o) => o.symbol === symbol) : pool.find((o) => o.side !== "WAIT");
+  let hit = symbol ? pool.find((o) => o.symbol === symbol) : pool.find(o=>o.selection?.status==="entered") || pool.find(o=>o.selection);
   if (!hit) {
     return {
       ok: true,
@@ -92,22 +97,14 @@ function assistantReply(question, lang, cache) {
       dataUpdatedAt: cache.updatedAt,
     };
   }
-  if (lang === "en") {
-    return {
-      ok: true,
-      grounded: true,
-      symbol: hit.symbol,
-      answer: `${hit.symbol} side=${hit.side} price=${hit.currentPrice} SL=${hit.stopPrice} TP1/2/3=${hit.takeProfit1}/${hit.takeProfit2}/${hit.takeProfit3} strength=${Math.round(hit.score * 100)}% (not calibrated win probability). Source=${hit.dataSource} @ ${hit.dataUpdatedAt}`,
-      signal: hit,
-    };
-  }
-  return {
-    ok: true,
-    grounded: true,
-    symbol: hit.symbol,
-    answer: `${hit.symbol} الاتجاه=${hit.side} السعر=${hit.currentPrice} الوقف=${hit.stopPrice} الأهداف=${hit.takeProfit1}/${hit.takeProfit2}/${hit.takeProfit3} القوة=${Math.round(hit.score * 100)}٪ (ليست احتمال نجاح معاير). المصدر=${hit.dataSource} @ ${hit.dataUpdatedAt}`,
-    signal: hit,
-  };
+  const entered=hit.selection?.status==="entered";
+  const score=Math.floor(hit.score*10000)/100;
+  const answer=lang==="en"
+    ? (entered ? `${hit.symbol} · Simulated ${hit.side} · Entry ${hit.entryPrice} · Stop ${hit.stopPrice} · Target ${hit.target}`
+      : `${hit.symbol} · No active simulated entry for this signal. Screening score ${score}/100.`)
+    : (entered ? `${hit.symbol} · ${hit.side==='LONG'?'شراء':'بيع'} تجريبي · الدخول ${hit.entryPrice} · الوقف ${hit.stopPrice} · الهدف ${hit.target}`
+      : `${hit.symbol} · لا يوجد دخول تجريبي مفتوح لهذه الإشارة. درجة الفحص ${score} من 100.`);
+  return {ok:true,grounded:true,symbol:hit.symbol,answer,signal:hit};
 }
 
 export default async (request, context) => {
@@ -177,12 +174,12 @@ export default async (request, context) => {
 
   try {
     if (path === "/api/dashboard" || path === "/api/signals") {
-      const cache = await getFreshCache(url.searchParams.get("refresh") === "1");
+      const cache = await dashboard(rt,url.searchParams.get("refresh") === "1");
       return json(200, cache);
     }
     if (path === "/api/radar") {
-      const cache = await getFreshCache();
-      return json(200, cache.radar || buildRadar([], []));
+      const cache = await dashboard(rt);
+      return json(200, cache.radar);
     }
     if (path === "/api/listings") {
       const cache = await getFreshCache();
@@ -221,7 +218,6 @@ export default async (request, context) => {
       }
     }
     if(path==="/api/v3-report"){
-      const {readV3}=await import("./v3.mjs");
       return json(200,await readV3(rt.ctx,market));
     }
     if (path === "/api/paper/legacy") {
@@ -240,7 +236,8 @@ export default async (request, context) => {
       const report = await buildReport({ store, env: experimentNamespace(rt.ctx,market,variant), market, day });
       report.variant=variant;
       report.strategyVersion=variant==="legacy"?"v1":"v2";
-      report.readOnly=variant==="legacy";
+      report.readOnly=true;
+      report.archiveOnly=true;
       if(variant==="risk"){
         report.assumptions.notionalUsd="variable / متغير";
         report.assumptions.sizing="Planned risk up to $20/trade, $100 total; $10,000 gross notional budget shared across spot/futures. Gaps can exceed planned risk.";
@@ -261,9 +258,7 @@ export default async (request, context) => {
       });
     }
     if (["/api/paper/activate","/api/paper/tick"].includes(path) && request.method==="POST") {
-      const {runExperimentCycle}=require("../platform/lib/experiment.js");
-      const result=await runExperimentCycle({runtimes:["spot","futures"].map(m=>runtimeFor(context,m))});
-      return json(200,{ok:true,...result});
+      return json(410,{ok:false,readOnly:true,error:"The legacy journal is archived."});
     }
     if (path === "/api/forex") {
       return json(200, forexStatus());
@@ -292,7 +287,7 @@ export default async (request, context) => {
     }
     if (path === "/api/assistant" && request.method === "POST") {
       const body = await request.json();
-      const cache = await getFreshCache();
+      const cache = await dashboard(rt);
       return json(200, assistantReply(body.question || body.q, body.lang || "ar", cache));
     }
     if (path === "/api/admin/overview") {
