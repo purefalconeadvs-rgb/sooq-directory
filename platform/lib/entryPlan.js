@@ -6,7 +6,7 @@ const fee = 0.001, slip = 0.0005;
 const spotWeights = Object.freeze([.4,.3,.3]);
 const futureWeights = Object.freeze([.5,.25,.25]);
 const weights = rules => rules === 'F4' || rules === 'F5' ? futureWeights : spotWeights;
-const rulesFor = market => market === 'futures' ? 'F7' : 'S7';
+const rulesFor = market => market === 'futures' ? 'F9' : 'S9';
 
 // Solve the complete round trip for a *net* payoff before any funding.
 // d*(fill - price)/price - fee*(1 + fill/price) = targetR * loss

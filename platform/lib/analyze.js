@@ -156,11 +156,11 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
 
   if (patterns.includes("bullish_engulfing") || patterns.includes("hammer_like")) {
     longScore += 0.05;
-    reasons.push({ ar: "نمط شمعة داعم للصعود", en: "Bullish candle pattern" });
+    reasons.push({ ar: "شكل شمعة صاعد في الفحص الأوّلي", en: "Initial bullish candle shape" });
   }
   if (patterns.includes("bearish_engulfing")) {
     shortScore += 0.05;
-    reasons.push({ ar: "نمط شمعة داعم للهبوط", en: "Bearish candle pattern" });
+    reasons.push({ ar: "شكل شمعة هابط في الفحص الأوّلي", en: "Initial bearish candle shape" });
   }
 
   // Higher timeframe bias
@@ -239,8 +239,8 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   ];
 
   const strengthMethod = {
-    ar: "مجموع أوزان: EMA/SMA + RSI + MACD + بولينجر + VWAP + حجم + انحياز إطار أعلى (حد الترشيح 62، والدخول التجريبي من 80 بعد الفحص)",
-    en: "Weighted sum: EMA/SMA + RSI + MACD + Bollinger + VWAP + volume + HTF bias (62 to screen, 80 plus checks for simulated entry)",
+    ar: "تجمع الدرجة الأولية المتوسطات والزخم وبولينجر وVWAP والحجم وشكل الشمعة واتجاه الساعة، مع التمويل للعقود. يبدأ الترشيح من 62 والدخول التجريبي من 80 بعد التأكيد. تتحقق قراءة الشموع اليابانية من السياق دون إضافة نقاط.",
+    en: "Initial grade uses averages, momentum, Bollinger, VWAP, volume, candle shape and hourly bias, plus funding for futures. Screening begins at 62 and paper entry at 80 after checks. Candlestick confirmation considers context without adding points.",
   };
 
   return {

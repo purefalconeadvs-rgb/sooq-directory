@@ -99,7 +99,8 @@ async function runTrial(p,runtimes,now=Date.now(),deps={}) {
 }
 
 function trialReport(trial,primary,market) {
-  const startedAt = trial?.startedAt ?? null;
+  // After a primary rule change compare only fills observed under both versions.
+  const startedAt = trial?.startedAt == null ? null : Math.max(trial.startedAt,primary?.assessmentStartedAt??0);
   function summarize(journal,rules) {
     const match = t => startedAt !== null && t.market === market && t.rules === rules && t.start >= startedAt;
     const active = (journal?.active || []).filter(match);

@@ -1,4 +1,5 @@
 'use strict';
+const {passing}=require('./support/layers');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {evidence,comparison,nextScanDelay}=require('../platform/lib/quality');
@@ -6,7 +7,7 @@ const {enter,report,metrics}=require('../platform/lib/v3');
 const {candlePatterns}=require('../platform/lib/indicators');
 const {analyzeSymbol}=require('../platform/lib/analyze');
 const {screened,qualifiedSignals}=require('../platform/lib/screened');
-const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S7',fees:0,size:100,price:100,exitPrice:100});
+const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S9',fees:0,size:100,price:100,exitPrice:100});
 const sample=(n=30)=>Array.from({length:n},(_,i)=>row(i%3===0?-1:1,i+1));
 const assess=(rows,at)=>evidence(rows,'spot','LONG',at);
 test('eligibility requires prior closes by market, direction and rules, and uses only the latest 30',()=>{
@@ -38,7 +39,7 @@ test('small positive net fails after adverse costs, including shorts, partial sa
  assert.equal(assess(rows.slice(1)).reason,'sample');
  assert.equal(assess([]).stressedNet,null);
  assert.equal(assess(sample().map(t=>({...t,net:.1}))).reason,'costs');
- const shorts=rows.map(t=>({...t,rules:'F7',market:'futures',side:'SHORT',size:500,exitPrice:80,net:.44}));
+ const shorts=rows.map(t=>({...t,rules:'F9',market:'futures',side:'SHORT',size:500,exitPrice:80,net:.44}));
  const short=evidence(shorts,'futures','SHORT');
  assert.equal(short.reason,'costs');assert.ok(Math.abs(short.stressedNet+.30)<1e-10);
  const good=sample();delete good[0].exitPrice;
@@ -47,7 +48,7 @@ test('small positive net fails after adverse costs, including shorts, partial sa
 });
 test('comparison is descriptive only, partitioned on information captured at entry',()=>{
  const p=metrics();
- p.closed=[...sample(),...[4,-2,-1,3].map((net,i)=>({...row(net,i),rules:'F7',market:'futures',exhaustion:[false,true,false,null][i]})),
+ p.closed=[...sample(),...[4,-2,-1,3].map((net,i)=>({...row(net,i),rules:'F9',market:'futures',exhaustion:[false,true,false,null][i]})),
    {...row(97,4),market:'futures',rules:'F6',exhaustion:false}];
  const copy=structuredClone(p);
  const sums=comparison(p.closed);
@@ -76,7 +77,7 @@ test('exhaustion is observed from closed prices, versioned and does not inflate 
 });
 const end=900000;
 const iso=ms=>new Date(ms).toISOString();
-const signal={symbol:'BTCUSDT',tradeType:'spot',quoteAsset:'USDT',side:'LONG',baseAsset:'BTC',
+const signal={analysis:passing('LONG',end),symbol:'BTCUSDT',tradeType:'spot',quoteAsset:'USDT',side:'LONG',baseAsset:'BTC',
  score:.81,currentPrice:100,entryPrice:100,stopPrice:98,indicators:{atr:1.25},flow:{pressure:.25},
  issuedAt:iso(end+10),signalCandleAt:iso(end-1),confirmation:{market:'spot',checks:[{},{}],end},
  depth:{market:'spot',quoteAsset:'USDT',ok:true,at:end+100,books:Array(3).fill({ask:100,bid:99.99,bidUsd:10000,askUsd:10000})}};

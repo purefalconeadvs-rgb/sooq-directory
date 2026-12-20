@@ -48,7 +48,7 @@ test('scan stores 79-bar observations for the closed four-hour period without tr
     const duration = {'4h':4*H,'15m':15*M,'1h':H}[tf],openTime=end-(79-i)*duration;
     return {openTime,closeTime:openTime+duration-1,open:100+i,close:101+i,low:100+i,high:102+i,volume:100+i,takerBuy:40};
   });
-  const scan = await runScan({provider:{
+  const scan = await runScan({fundamentalLoader:async()=>null,provider:{
     exchangeInfoTrading:async()=>({symbols:[{symbol:'BTCUSDT',baseAsset:'BTC',quoteAsset:'USDT',status:'TRADING'}]}),
     ticker24h:async()=>[{symbol:'BTCUSDT',closeTime:end,count:20000,quoteVolume:1e8,lastPrice:179,priceChangePercent:1}],
     klines:async(_,tf)=>bars(tf),
@@ -167,7 +167,7 @@ test('report scopes both raw journals by fill time, market and version, with dra
   const spot={symbol:'ETHUSDT',market:'spot',start:end,exit:end+2,fees:1,net:4,targets:[103]};
   const rows=rules=>[{...spot,rules,net:-3,exit:end+3},{...spot,rules,net:2,exit:end+4},{...spot,rules},
     {...spot,rules,start:end-1},{...spot,rules,market:'futures'},{...spot,rules:'S6'}];
-  trial.closed=rows('X8');p.closed=rows('S7');
+  trial.closed=rows('X8');p.closed=rows('S9');
   trial.active=[{...spot,rules:'X8',score:80}];
   const r=trialReport(trial,p,'spot');
   assert.deepEqual(r.baseline,{n:3,wins:2,net:3,fees:3,drawdown:3,open:0});

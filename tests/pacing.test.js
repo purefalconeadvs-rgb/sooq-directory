@@ -1,5 +1,6 @@
 'use strict';
 
+const {passing}=require('./support/layers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {cycle, metrics, advance} = require('../platform/lib/v3');
@@ -15,7 +16,7 @@ const candle = (openTime, overrides = {}) => ({
 function scenario({market = 'spot', side = 'LONG', age = 10000, end = boundary} = {}) {
   const now = end + age, down = side === 'SHORT';
   const signal = {
-    symbol: 'ETHUSDT', baseAsset: 'ETH', quoteAsset: 'USDT', tradeType: market, side,
+    analysis: passing(side,end), symbol: 'ETHUSDT', baseAsset: 'ETH', quoteAsset: 'USDT', tradeType: market, side,
     score: .81, id: 'candidate-' + now, issuedAt: iso(end + 1000), signalCandleAt: iso(end - 1),
     currentPrice: 100, currentPriceAt: iso(now), entryPrice: 100, stopPrice: down ? 103.2 : 96.8,
     usdVolume24h: 2e7, funding: {available: true, lastFundingRate: 0, observedAt: iso(now)},
@@ -61,7 +62,7 @@ function checkRejection(p, market, reason) {
 }
 
 test('new entries validate every minute including the live minute in either market', async () => {
-  for (const [market, side, rules] of [['spot','LONG','S7'], ['futures','SHORT','F7']]) {
+  for (const [market, side, rules] of [['spot','LONG','S9'], ['futures','SHORT','F9']]) {
     for (const age of [10000, 70000]) {
       const x = scenario({market, side, age});
       const p = await x.run();

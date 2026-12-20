@@ -48,7 +48,7 @@ test('one candle cutoff for a scan spanning a boundary and missing funding canno
     premiumIndex:async()=>[{symbol:'BTCUSDT',lastFundingRate:null,time:noon},{symbol:'ETHUSDT',lastFundingRate:'0',time:noon}],
     klines:async(_,tf)=>{ now = noon+50; return bars(tf); },
   };
-  const scan = await runScan({market:'futures',provider});
+  const scan = await runScan({fundamentalLoader:async()=>null,market:'futures',provider});
   assert.equal(scan.asOf,iso(noon-25));
   assert.equal(scan.updatedAt,iso(noon+50));
   assert.equal(scan.opportunities.length,2);

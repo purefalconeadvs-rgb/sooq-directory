@@ -40,7 +40,7 @@ test('spot bearish signals cannot open shorts and futures funding cannot influen
 test('scan uses supplied market provider; missing funding stays null, never spot substitute',async()=>{
  let candles=0;
  const provider={exchangeInfoTrading:async()=>({symbols,serverTime:now}),ticker24h:async()=>tickers,premiumIndex:async()=>{throw Error('funding unavailable');},klines:async(symbol,tf)=>{candles++;const step={'15m':900000,'1h':3600000,'4h':14400000}[tf],end=Math.floor(Date.now()/step)*step;return bars(true).map((b,i)=>({...b,openTime:end-(80-i)*step,closeTime:end-(79-i)*step-1}));}};
- const scan=await runScan({market:'futures',provider});
+ const scan=await runScan({fundamentalLoader:async()=>null,market:'futures',provider});
  assert.equal(candles,3);assert.equal(scan.market,'futures');assert.equal(scan.opportunities.length,1);
  assert.equal(scan.opportunities[0].dataSource,MARKETS.futures.source);assert.equal(scan.opportunities[0].funding.available,false);assert.equal(scan.opportunities[0].fundingRate,null);
 });

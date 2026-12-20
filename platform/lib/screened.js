@@ -3,6 +3,7 @@
 const {hasSignal} = require('./v3');
 const {rulesFor} = require('./entryPlan');
 const {entryWindow} = require('./quality');
+const {layerReason}=require('./analysis');
 
 // Join a decision only to the matching instrument, market, side and completed bar.
 // A later scan may issue a new ID for the same bar. The journal owns filled levels.
@@ -16,7 +17,7 @@ function screened(cache, journal, now = Date.now()) {
     const fresh = now>=end && now-end<900000;
     const trade = !waiting && fresh && cache.market===s.tradeType && trades.find(t=>hasSignal(t,s));
     if (trade) {
-      return {...row, strategyVersion:rules,
+      return {...row, strategyVersion:rules,analysis:trade.analysis??null,
         latestScan:{id:s.id,score:s.score,issuedAt:s.issuedAt},
         id:trade.signalId ?? row.id, issuedAt:trade.issuedAt,
         score:trade.rawScore ?? trade.score/100, scoreMaximum:trade.scoreMaximum ?? row.scoreMaximum,
@@ -35,7 +36,10 @@ function screened(cache, journal, now = Date.now()) {
     else if (decision?.signalCandleAt===s.signalCandleAt && decision.side===s.side && decision.status==='rejected')
       result.selection = {status:'rejected',reason:decision.reason,at:decision.at};
     else if(now-end>=entryWindow) result.selection = {status:'rejected',reason:'late'};
-    else result.selection = {status:'pending'};
+    else {
+      const blocked=layerReason(s,now);
+      result.selection=blocked?{status:'rejected',reason:blocked}:{status:'pending'};
+    }
     return result;
   };
   const mapped = {...cache, paperOnly:true, entryWindowMs:entryWindow, radar:{...cache.radar}};
@@ -52,7 +56,7 @@ function eligibleSignal(row,now=Date.now()){
  return sel?.status==='entered'&&sel.qualifiedAtEntry===true&&sel.at>=end&&sel.at<=now&&
   now-end<entryWindow&&Number.isFinite(row.score)&&row.score>=.8&&row.score<=1&&
   (row.side==='LONG'||(row.tradeType==='futures'&&row.side==='SHORT'))&&
-  row.strategyVersion===rulesFor(row.tradeType)&&
+  row.strategyVersion===rulesFor(row.tradeType)&&!layerReason(row,now)&&
   [row.entryPrice,row.target,row.stopPrice].every(v=>Number.isFinite(v)&&v>0);
 }
 

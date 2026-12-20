@@ -10,7 +10,9 @@ const { isExcludedRow } = require("./stablecoins");
 const { validateCandles } = require("./candleValidation");
 
 const { fourHourFeatures } = require("./trial");
-const CACHE_SCHEMA_VERSION = 8;
+const { analyzeLayers } = require("./analysis");
+const { loadFundamentals } = require("./fundamentals");
+const CACHE_SCHEMA_VERSION = 9;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -57,8 +59,11 @@ async function getExchangeSymbols(cacheIO, now = Date.now(), provider = binance)
   }
 }
 
-async function runScan({ exchangeCache, options = {}, market = "spot", provider = market === "futures" ? require("./futures") : binance } = {}) {
+async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, options = {}, market = "spot", provider = market === "futures" ? require("./futures") : binance } = {}) {
   const started = Date.now();
+  // Fetch the two batched data sources in parallel with the existing scan.
+  // A source outage may block an entry but cannot suppress market prices.
+  const inputs = Promise.resolve().then(() => fundamentalLoader(started)).catch(() => null);
   const [exInfo, rawTickers] = await Promise.all([getExchangeSymbols(exchangeCache, started, provider), provider.ticker24h()]);
   const tickersFetchedAt = Date.now();
   const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options: {...options, supportedQuotesOnly: true, asOf: started}, market });
@@ -102,6 +107,7 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       if (!signal) return null;
       return {
         ...signal,
+        candlesByTf,
         indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
         flow: last15 && last15.volume>0 && Number.isFinite(last15.takerBuy) && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
           open:last15.open,close:last15.close,high:last15.high,previous:candlesByTf["15m"].at(-2).close,
@@ -134,7 +140,12 @@ async function runScan({ exchangeCache, options = {}, market = "spot", provider 
       return null;
     }
   });
-  const opportunities = results.filter(Boolean).filter((o) => !isExcludedRow(o));
+  // No price worker waits on the auxiliary feeds, even if one times out.
+  const feeds = await inputs;
+  const opportunities = results.filter(Boolean).filter((o) => !isExcludedRow(o))
+    .map(({candlesByTf,...signal}) => ({
+      ...signal, analysis: analyzeLayers(signal, candlesByTf, signal.baseAsset, started, feeds),
+    }));
 
   opportunities.sort((a, b) => {
     const rank = (s) => (["LONG","SHORT"].includes(s.side) ? 1 : 0) * 10 + (s.score || 0);
