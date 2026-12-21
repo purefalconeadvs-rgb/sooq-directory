@@ -9,7 +9,7 @@ const {pause}=require('./v3');
 const {dubaiDay}=require('./paperTracker');
 
 const minute=60000, five=5*minute, quarter=15*minute, pip=.0001;
-const version='FX11';
+const version='FX12';
 const iso=t=>new Date(t).toISOString();
 const missing=()=>({kind:'calendar',status:'unavailable',reason:'unavailable',asOf:null,eventAt:null});
 const initial=()=>({cash:1000,active:[],closed:[],days:{},last:0,decision:null});
@@ -43,7 +43,7 @@ function analyzeFx(candles,fundamental,at){
 }
 
 function entryReason(p,s,q,at){
- const {technical,candles,fundamental,end}=s.analysis;
+ const {technical,fundamental,end}=s.analysis;
  if(!q.ok||q.closed||q.delayed||!Number.isSafeInteger(q.asOf)||!(Number.isFinite(q.price)&&q.price>0)||
     at-q.asOf>=120000||q.asOf<end||q.asOf>at+1000||weekend(at))return 'delayed';
  if(p.active.length)return 'open';
@@ -51,7 +51,6 @@ function entryReason(p,s,q,at){
     q.candles?.['5m']?.at(-1)?.closeTime!==end-1||at<end||at-end>=120000)return 'late';
  if(!Number.isFinite(s.score)||s.score<MIN_SCORE||s.score>1||!['LONG','SHORT'].includes(s.side))return 'score';
  if(technical.status!=='pass')return 'technical';
- if(!['neutral','pass'].includes(candles.status))return 'candles';
  if(fundamental.status==='conflict')return 'fundamental';
  if(!(Number.isFinite(q.ask)&&Number.isFinite(q.bid)&&q.ask>=q.bid&&q.bid>0&&q.ask-q.bid<=3*pip+1e-10))return 'spread';
  if(![s.indicators.atr,s.signalPrice].every(x=>Number.isFinite(x)&&x>0)||
@@ -159,7 +158,7 @@ function view(p,now=Date.now()){
  const overdue=!p.last||now-p.last>6*minute||p.last>now+1000;
  const open=p.active,closed=p.closed;
  const equity=p.cash+open.reduce((v,t)=>v+(t.side==='LONG'?1:-1)*t.size*(t.mark/t.price-1),0);
- const byRules=[version,'FX10'].map(rules=>{
+ const byRules=[version,'FX11','FX10'].map(rules=>{
   const rows=closed.filter(t=>t.rules===rules);
   return {rules,count:rows.length,wins:rows.filter(t=>t.net>0).length,
     net:rows.reduce((n,t)=>n+t.net,0),open:open.filter(t=>t.rules===rules).length};

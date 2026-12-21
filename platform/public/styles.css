@@ -147,7 +147,7 @@ time { font-variant-numeric:tabular-nums; white-space:nowrap; unicode-bidi:isola
 }
 
 /* Signal checks share the same status labels in both reading directions. */
-.analysis-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; width:100%; min-width:0 }
+.analysis-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; width:100%; min-width:0 }
 .signal-info .analysis-strip,.radar-screen .analysis-strip,#dash-table .analysis-strip { margin-block:4px }
 .analysis-chip { display:grid; gap:3px; justify-items:center; background:var(--input); border:1px solid var(--line); border-radius:8px; padding:5px 3px; line-height:1.35; color:var(--muted); font-size:.75rem; overflow-wrap:anywhere; text-align:center }
 .analysis-chip strong,.analysis-block header span,.analysis-detail>header span { color:var(--analysis-color,var(--muted)); font-weight:650 }
@@ -292,8 +292,3 @@ time { font-variant-numeric:tabular-nums; white-space:nowrap; unicode-bidi:isola
   .fill-strip dd { font-size:.8rem }
   .fill-strip .assessment-badge { margin:0 }
 }
-
-.timing-check { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; border-block-start:1px solid var(--line); padding-top:7px; font-size:.81rem }
-.timing-check strong { color:var(--analysis-color) }
-.timing-check bdi { font:600 .82rem var(--mono) }
-.timing-check p { flex-basis:100% }

@@ -54,7 +54,7 @@ async function depth(signal, request = fetchJson, clock = Date.now) {
 
   const focused = signal.focus === true;
   const allowed = venuesFor(signal);
-  const primaryOnly = focused && signal.version11 === true;
+  const primaryOnly = focused && signal.version12 === true;
   const requested = primaryOnly ? [] : focused && signal.confirmation ? signal.confirmation.venues : allowed;
   if (!Array.isArray(requested) || (!primaryOnly && !requested.length) || new Set(requested).size !== requested.length ||
       !requested.every(venue => allowed.includes(venue))) return fail('unsupported');

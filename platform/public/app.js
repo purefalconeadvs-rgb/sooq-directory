@@ -4,7 +4,7 @@
     ar: {
       brand: "صفقات المتداولين الرابحة",
       openingPlatform: "جارٍ فتح المنصة…",
-      dataConnection: "اتصال البيانات", connecting: "جارٍ الاتصال", marketOverview: "نظرة عامة على السوق", overviewPending: "تُعرض ملخصات السوق عند اكتمال تحديث البيانات.", searchSymbol: "ابحث عن عملة", allOpportunities: "تحليل الأصلين", technicalDetails: "التفاصيل التقنية", priceLevels: "مستويات الأسعار — ليست شموعاً تاريخية", currentPrice: "السعر الحالي", scoreGrade: "درجة الفحص", risk: "المخاطر", sourceLive: "تم تحديث البيانات", sourceWarn: "تحذير في البيانات", refreshFailed: "تعذر تحديث البيانات", loading: "جارٍ تحميل البيانات…", noAlerts: "لا توجد تنبيهات حالياً", emptyOpps: "لا توجد فرص مطابقة للفلاتر الحالية.", emptyMarkets: "لا توجد بيانات أسعار متاحة.", emptyAssistant: "اكتب اسم العملة أو سؤالك لعرض تحليل البيانات المتوفرة.", scoreNote: "درجة الفحص لا تمثل احتمال الربح. يكفي استيفاء شروط الدخول لفتح صفقة تجريبية. تقييم آخر 30 إغلاقًا للمقارنة فقط.",
+      dataConnection: "اتصال البيانات", connecting: "جارٍ الاتصال", marketOverview: "نظرة عامة على السوق", overviewPending: "تُعرض ملخصات السوق عند اكتمال تحديث البيانات.", searchSymbol: "ابحث عن عملة", allOpportunities: "تحليل الأصلين", technicalDetails: "التفاصيل التقنية", priceLevels: "مستويات الصفقة التجريبية", currentPrice: "السعر الحالي", scoreGrade: "درجة الفحص", risk: "المخاطر", sourceLive: "تم تحديث البيانات", sourceWarn: "تحذير في البيانات", refreshFailed: "تعذر تحديث البيانات", loading: "جارٍ تحميل البيانات…", noAlerts: "لا توجد تنبيهات حالياً", emptyOpps: "لا توجد فرص مطابقة للفلاتر الحالية.", emptyMarkets: "لا توجد بيانات أسعار متاحة.", emptyAssistant: "اكتب اسم العملة أو سؤالك لعرض تحليل البيانات المتوفرة.", scoreNote: "درجة الفحص لا تمثل احتمال الربح. يكفي استيفاء شروط الدخول لفتح صفقة تجريبية. تقييم آخر 30 إغلاقًا للمقارنة فقط.",
       issuedUae: "صدور الإشارة بتوقيت الإمارات",
       comparisonTitle: "سجلات المقارنة بالقواعد السابقة · V2 وV1",
       comparisonNote: "هذا الأرشيف مغلق أمام الصفقات الجديدة. يخص اختيار اليوم والدرجة سجلات المقارنة فقط.",
@@ -26,7 +26,7 @@
       viewTable: "جدول",
       viewCards: "بطاقات",
       tabSpot: "الفوري", tabFutures: "العقود الآجلة", tabForex: "الفوركس",
-      decisionTitle: "فحص آخر شمعة", paperTag: "محاكاة فقط",
+      decisionTitle: "نتيجة الفحص الأخير", paperTag: "محاكاة فقط",
       colSymbol: "الأصل",
       colSide: "الاتجاه",
       colEntry: "دخول",
@@ -62,7 +62,7 @@
     en: {
       brand: "Winning Traders Deals",
       openingPlatform: "Opening platform…",
-      dataConnection: "Data connection", connecting: "Connecting", marketOverview: "Market overview", overviewPending: "Market summaries appear after the data refresh.", searchSymbol: "Search assets", allOpportunities: "Asset analysis", technicalDetails: "Technical details", priceLevels: "Price levels — not historical candles", currentPrice: "Current price", scoreGrade: "Screening score", risk: "Risk", sourceLive: "Data updated", sourceWarn: "Data warning", refreshFailed: "Refresh failed", loading: "Loading data…", noAlerts: "No alerts at the moment", emptyOpps: "No opportunities match the current filters.", emptyMarkets: "No market prices available.", emptyAssistant: "Enter an asset or question to analyze the available data.", scoreNote: "Screening scores are not win probabilities. Paper entries can open before the 30-close historical check is complete.",
+      dataConnection: "Data connection", connecting: "Connecting", marketOverview: "Market overview", overviewPending: "Market summaries appear after the data refresh.", searchSymbol: "Search assets", allOpportunities: "Asset analysis", technicalDetails: "Technical details", priceLevels: "Paper trade levels", currentPrice: "Current price", scoreGrade: "Screening score", risk: "Risk", sourceLive: "Data updated", sourceWarn: "Data warning", refreshFailed: "Refresh failed", loading: "Loading data…", noAlerts: "No alerts at the moment", emptyOpps: "No opportunities match the current filters.", emptyMarkets: "No market prices available.", emptyAssistant: "Enter an asset or question to analyze the available data.", scoreNote: "Screening scores are not win probabilities. Paper entries can open before the 30-close historical check is complete.",
       issuedUae: "Signal issued (UAE)",
       comparisonTitle: "Legacy comparison journals · V2 and V1",
       comparisonNote: "This archive accepts no new positions. Date and score filters apply only to these journals.",
@@ -84,7 +84,7 @@
       viewTable: "Table",
       viewCards: "Cards",
       tabSpot: "Spot", tabFutures: "Futures", tabForex: "Forex",
-      decisionTitle: "Latest candle check", paperTag: "Paper only",
+      decisionTitle: "Latest screening", paperTag: "Paper only",
       colSymbol: "Symbol",
       colSide: "Side",
       colEntry: "Entry",
@@ -430,7 +430,7 @@
   function renderRadar() {
     const entries = rankedOpportunities();
     els.radarBias.textContent = entries.length
-      ? L("اتجاه كل إطار يصف علاقة المتوسطين 9 و21. قرار الدخول يعتمد أيضًا على الشمعة والدرجة والفحص الأساسي.", "Each trend compares the 9 and 21 period moving averages. Entry also considers the candle, score and fundamental check.")
+      ? L("اتجاه كل إطار يصف علاقة المتوسطين 9 و21. قرار الدخول يعتمد أيضًا على الزخم والدرجة والفحص الأساسي.", "Each trend compares the 9 and 21 period moving averages. Entry also considers momentum, score and fundamentals.")
       : state.data ? t("emptyOpps") : t("loading");
     const mini = fields => entries.map(o=>`<div class="radar-mini">
       <strong dir="ltr">${escapeHtml(o.symbol)}</strong>
@@ -439,8 +439,7 @@
       </div>`).join("");
     els.radarTop.innerHTML = mini(o=>`<span class="mono">${gradeLabel(o)}</span><div class="radar-screen">${selectionHtml(o)}</div>`);
     els.radarVol.innerHTML = mini(o=>`<span><bdi dir="ltr">4h</bdi> ${trendPill(o,"trend4h")}</span><span><bdi dir="ltr">15m</bdi> ${trendPill(o,"trend15m")}</span>`);
-    els.radarMovers.innerHTML = mini(o=>`<span><bdi dir="ltr">5m</bdi> ${trendPill(o,"trend5m")}</span>
-      <div class="meta-line">${analysisName(analysisReasons,o.analysis?.candles?.reason)}</div>`);
+    els.radarMovers.innerHTML = mini(o=>`<span><bdi dir="ltr">5m</bdi> ${trendPill(o,"trend5m")}</span>`);
   }
 
   const L = (ar, en) => (state.lang === "ar" ? ar : en);
@@ -520,7 +519,7 @@
       p.variant==="risk" ? L("تجربة V2: ميزانية افتراضية مشتركة 10,000$؛ مخاطرة مخططة حتى 20$ للصفقة و100$ إجمالاً؛ الفجوات قد تتجاوزها. دخول 80 فأعلى فقط. ليست نتائج مثبتة.","V2 experiment: shared virtual $10,000 budget; planned risk up to $20 per trade / $100 total; gaps can exceed it. Entry score 80+. Unproven results.") : p.variant==="control" ? L("مقارنة: نفس إشارات V2 بحجم 1000$ ثابت؛ ليست محفظة مقيدة بنفس رأس المال.","Control: same V2 signals at fixed $1,000 size; not an equally capital-constrained portfolio.") : L("السجل السابق محفوظ؛ لا إشارات جديدة، وتستمر متابعة المفتوحة حتى الخروج.","Previous journal preserved; no new entries; open positions continue to exit."),
       `<strong>${tr.activated ? L("بداية السجل", "Journal started") + " " + escapeHtml(dubaiTime(tr.activatedAt)) + " " + L("(توقيت الإمارات)", "(UAE)") : L("لا توجد نتائج لهذه النسخة.", "No results for this version.")}</strong>`,
       `${L("البيئة", "Environment")}: <span class="mono">${escapeHtml(p.deployContext || p.env)}</span> · ${L("آخر فحص", "Last monitor tick")}: ${escapeHtml(dubaiTime(tr.lastTickAt))} · ${L("الحالة", "Status")}: <span class="mono">${escapeHtml(tr.lastTickStatus || "—")}</span>`,
-      `${L("آخر مسح للإشارات", "Last signal scan")}: ${escapeHtml(dubaiTime(tr.lastScanAt))} · ${L("آخر شمعة سوق مرصودة", "Last market candle observed")}: ${escapeHtml(dubaiTime(tr.lastMarketObservationAt))} · ${L("صفقات قيد المتابعة", "Tracked trades")}: ${escapeHtml(tr.liveTrades ?? 0)}${tr.staleLiveTrades ? ` · <span class="down">${L("بيانات متأخرة", "stale")}: ${escapeHtml(tr.staleLiveTrades)}</span>` : ""}`,
+      `${L("آخر مسح للإشارات", "Last signal scan")}: ${escapeHtml(dubaiTime(tr.lastScanAt))} · ${L("آخر قراءة للسوق", "Last market observation")}: ${escapeHtml(dubaiTime(tr.lastMarketObservationAt))} · ${L("صفقات قيد المتابعة", "Tracked trades")}: ${escapeHtml(tr.liveTrades ?? 0)}${tr.staleLiveTrades ? ` · <span class="down">${L("بيانات متأخرة", "stale")}: ${escapeHtml(tr.staleLiveTrades)}</span>` : ""}`,
       tr.lastTickError ? `<span class="down">${L("خطأ", "Error")}: ${escapeHtml(tr.lastTickError)}</span>` : "",
     ].filter(Boolean);
     document.getElementById("perf-status").innerHTML = statusLines.map((x) => `<div>${x}</div>`).join("");
@@ -592,7 +591,7 @@
         </section>`).join("")}</div>`;
   }
 
-  const currentVersion = market => market === "futures" ? "F11" : "S11";
+  const currentVersion = market => market === "futures" ? "F12" : "S12";
   const isCurrentTrade = trade => instruments.has(trade.symbol) && trade.rules === currentVersion(trade.market) && trade.targets?.length === 1;
   const assessmentLabel = passed => passed === true
     ? L("اجتاز الأداء السابق التقييم", "Historical check passed") : L("تجربة فقط", "Paper only");
@@ -628,9 +627,9 @@
         <strong class="row-net ${netColor(trade.net)}">${L("الصافي المحقق", "Realized net")} ${amount(trade.net)}</strong>
       </header>
       ${tradeTimes(trade.issuedAt, trade.start, trade.exit, status)}
-      ${(current || ["S9","F9","S10","F10"].includes(trade.rules)) && trade.analysis ? `<details class="entry-analysis" data-entry="${escapeHtml(trade.symbol)}-${escapeHtml(trade.start)}">
+      ${(current || ["S9","F9","S10","F10","S11","F11"].includes(trade.rules)) && trade.analysis ? `<details class="entry-analysis" data-entry="${escapeHtml(trade.symbol)}-${escapeHtml(trade.start)}">
         <summary>${L("التحليل عند الدخول", "Analysis at entry")}${analysisStrip(trade.analysis)}</summary>
-        ${analysisDetail(trade.analysis,true, !current)}
+        ${analysisDetail(trade.analysis,true,trade.rules)}
       </details>` : ""}
       ${trade.entryMinuteUncertain ? `<p class="journal-warning entry-warning">${L("تعذّر التحقق من تسلسل الأسعار خلال دقيقة الدخول. قد يتأثر توقيت الخروج أو صافي النتيجة.", "The price sequence during the entry minute is uncertain. This may affect the exit time or result.")}</p>` : ""}
       <div class="trade-facts">
@@ -646,7 +645,7 @@
       </div>
       <details class="execution-details"><summary>${L("تفاصيل التنفيذ والتكاليف", "Execution and costs")}</summary>
       <div class="trade-facts">
-        ${Number.isFinite(trade.entryDelayMs) ? `<span class="entry-delay">${L("من إغلاق الشمعة إلى الدخول", "Candle close to fill")} <bdi dir="ltr">${(trade.entryDelayMs/1000).toFixed(1)}</bdi> ${L("ثانية", "s")}</span>` : ""}
+        ${Number.isFinite(trade.entryDelayMs) ? `<span class="entry-delay">${L("من إغلاق الفترة إلى الدخول", "Interval close to fill")} <bdi dir="ltr">${(trade.entryDelayMs/1000).toFixed(1)}</bdi> ${L("ثانية", "s")}</span>` : ""}
         ${["F7","F9"].includes(trade.rules) && trade.market === "futures" ? `<span class="exhaustion-note">${L("اختبار تجنّب مطاردة السعر", "No-chasing test")} · ${trade.exhaustion === true ? L("كانت ستُستبعد", "Would be excluded") : trade.exhaustion === false ? L("كانت ستبقى", "Would be kept") : L("غير محسوم", "Unknown")}</span>` : ""}
         ${depthNote}
         ${single && Number.isFinite(trade.plannedLoss) ? `<span>${L("المخاطرة المخططة قبل التمويل والفجوات", "Planned risk before funding and gaps")} <bdi dir="ltr">$${trade.plannedLoss.toFixed(2)}</bdi></span>` : ""}
@@ -659,7 +658,7 @@
   }
 
   const analysisLayers = {
-    technical:["الاتجاه","Trend"], candles:["الشموع","Candles"], fundamental:["أساسي","Fundamentals"]
+    technical:["فني","Technical"], fundamental:["أساسي","Fundamentals"]
   };
   const analysisStates = {
     pass:["اجتاز","Pass"], neutral:["محايد","Neutral"], conflict:["متعارض","Conflict"], unavailable:["غير متاح","Unavailable"]
@@ -673,12 +672,7 @@
     mixed_trend:["الاتجاهات غير متفقة بين الأطر الزمنية","Trends differ across timeframes"],
     opposing_trend:["الاتجاه يعاكس الإشارة","Trend opposes the signal"],
     no_direction:["لا يوجد اتجاه محدد للفحص","No direction to evaluate"],
-    bad_candles:["بيانات الشموع غير كافية أو غير صالحة","Insufficient or invalid candle data"],
-    supporting_pattern:["نموذج شموع يدعم الاتجاه","Pattern supports the trend"],
-    continuation:["الشموع تؤكد استمرار الاتجاه","Candles confirm continuation"],
-    conflicting_pattern:["نموذج شموع يعاكس الاتجاه","Pattern opposes the trend"],
-    indecision:["الشموع تشير إلى تردد","Candles show indecision"],
-    no_confirmation:["لم تؤكد الشموع الاتجاه","Candles did not confirm the trend"],
+    bad_candles:["بيانات الأسعار غير كافية","Insufficient price data"],
     network_ok:["اجتاز فحص مخاطر الشبكة","Passed the network risk check"],
     network_weak:["تراجع نشاط الشبكة يعارض الشراء","Weak network activity conflicts with a long"],
     network_strong:["نمو نشاط الشبكة يعارض البيع","Strong network activity conflicts with a short"],
@@ -689,13 +683,6 @@
     unavailable:["تعذّر الحصول على البيانات","Data unavailable"],
     stale:["انتهت صلاحية البيانات","Data is out of date"],
     mismatch:["تعذّر مطابقة بيانات الأصل","Asset data could not be matched"]
-  };
-  const patternNames = {
-    bullish_engulfing:["ابتلاع شرائي","Bullish engulfing"], bearish_engulfing:["ابتلاع بيعي","Bearish engulfing"],
-    hammer:["المطرقة","Hammer"], shooting_star:["الشهاب","Shooting star"],
-    morning_star:["نجمة الصباح","Morning star"], evening_star:["نجمة المساء","Evening star"],
-    doji:["دوجي","Doji"], bullish_marubozu:["ماروبوزو صاعد","Bullish marubozu"],
-    bearish_marubozu:["ماروبوزو هابط","Bearish marubozu"]
   };
   const trendNames = {LONG:["صاعد","Bullish"],SHORT:["هابط","Bearish"],FLAT:["عرضي","Flat"]};
   const analysisState = status => Object.hasOwn(analysisStates,status) ? status : "unavailable";
@@ -721,7 +708,7 @@
       ["macd15m",10,"MACD · 15m"],
       ["momentum5m",15,L("مقارنة آخر إغلاقين على 5 دقائق","5m close vs previous")],
       ["price5m",10,L("الإغلاق مقابل المتوسط السريع على 5 دقائق","5m close vs fast average")],
-      ["pattern",5,L("نموذج شموع مؤيّد","Supporting pattern")],
+      ["trend5m",5,L("اتجاه 5 دقائق (EMA 9 و21)","5m trend (EMA 9 vs 21)")],
       ["fundamental",5,L("الفحص الأساسي","Fundamentals")],
     ];
     if (!weights.every(([key])=>Number.isFinite(points[key]))) return "";
@@ -733,28 +720,16 @@
     </details>`;
   }
 
-  function timingRule(side) {
-    return side==="SHORT"
-      ? L("ننتظر أن تسجّل الشمعة السابقة أعلى قمة بين آخر 12 شمعة قبل شمعة الإشارة، ثم تُغلق شمعة الإشارة دون قاع الشمعة السابقة.", "The previous candle must have the highest high of the 12 bars before the signal. The signal must close below that candle’s low.")
-      : L("ننتظر أن تسجّل الشمعة السابقة أدنى قاع بين آخر 12 شمعة قبل شمعة الإشارة، ثم تُغلق شمعة الإشارة فوق قمة الشمعة السابقة.", "The previous candle must have the lowest low of the 12 bars before the signal. The signal must close above that candle’s high.");
+  function directionRule() {
+    return L("يُختار الاتجاه الأعلى في النقاط الفنية. عند التعادل ننتظر. يجب أن يؤيد الاتجاه إطار 15 دقيقة أو 4 ساعات.", "The higher technical score sets the direction. A tie means wait. Either the 15-minute or 4-hour trend must agree.");
   }
-  function timingCheck(analysis) {
-    const {side,candles}=analysis||{};
-    if (!["LONG","SHORT"].includes(side) || typeof candles?.trigger!=="boolean") return "";
-    const levelLabel=side==="SHORT" ? L("قاع الشمعة السابقة","Previous low") : L("قمة الشمعة السابقة","Previous high");
-    const level=Number.isFinite(candles.triggerLevel) ? `<span>${levelLabel} <bdi dir="ltr">${fmt(candles.triggerLevel)}</bdi></span>` : "";
-    return `<div class="timing-check" data-status="${candles.trigger?"pass":"neutral"}">
-      <strong>${L("توقيت 5 دقائق","5m timing")} · ${candles.trigger ? L("تحقّق الشرط","Met") : L("بانتظار الكسر","Waiting for break")}</strong>
-      ${level}<p>${timingRule(side)}</p>
-    </div>`;
-  }
-  function analysisDetail(analysis,atEntry=false,legacy=false,forex=false) {
-    const {technical:tech,candles,fundamental} = analysis || {};
+  function analysisDetail(analysis,atEntry=false,version=null) {
+    const archived=version && !["F12","S12","FX12"].includes(version);
+    const legacy=archived && !["S11","F11","FX11"].includes(version);
+    const {technical:tech,fundamental} = analysis || {};
     const trend = key => analysisName(trendNames,tech?.[key]);
     const strength = (key,digits=2) => Number.isFinite(tech?.[key]) ? `<bdi dir="ltr">${tech[key].toFixed(digits)}</bdi>` : "—";
     const priceDigits = fundamental?.kind==="calendar" ? 5 : 2;
-    const patterns = arr => !Array.isArray(arr) || candles?.status === "unavailable" ? "—" :
-      arr.map(name=>analysisName(patternNames,name)).join(L("، ",", ")) || L("لا نموذج","No pattern");
     const block = (key,heading,fields) => {
       const layer = analysis?.[key], status = analysisState(layer?.status);
       const reason = !legacy && layer?.reason==="mixed_trend" && status==="pass"
@@ -765,8 +740,7 @@
         ${reason !== "—" ? `<p>${reason}</p>` : ""}
         ${key==="technical"&&!legacy&&Number.isFinite(tech?.macdHist) ? `<p><bdi dir="ltr">MACD · 15m &nbsp; ${strength("macdHist",priceDigits+1)}</bdi></p>` : ""}
         ${fields ? `<dl>${fields}</dl>` : ""}
-        ${key==="candles" && !legacy && !forex ? timingCheck(analysis) : ""}
-        ${key==="technical" && !legacy && status!=="unavailable" ? `<p class="analysis-note">${L("يُحدّد اتجاه الإشارة جسم شمعة 5 دقائق المغلقة ما لم تكن دوجي. يجب أن يوافقه اتجاه 15 دقيقة أو 4 ساعات. تعرض القيم أعلاه المتوسطات والزخم على 15 دقيقة.", "The latest closed 5-minute candle sets the direction unless it is a doji. The 15-minute or 4-hour trend must agree. Averages and momentum use 15-minute candles.")}</p>` : ""}
+        ${key==="technical" && !archived && status!=="unavailable" ? `<p class="analysis-note">${directionRule()}</p>` : ""}
         ${key==="fundamental" ? `<p class="analysis-note">${!legacy && status==="unavailable" && layer?.reason!=="mismatch" ? L("لم يتوفر هذا الفحص. غيابه وحده لا يمنع دخول المحاكاة.", "This check was unavailable. Its absence alone does not block paper entry.") : layer?.reason==="mismatch" ? L("عدم تطابق الأصل يمنع الدخول.", "Asset mismatch blocks entry.") : fundamentalNote(layer?.kind)}</p>` : ""}
       </section>`;
     };
@@ -783,18 +757,12 @@
       analysisPair('<bdi dir="ltr">EMA 9 · 15m</bdi>',strength("ema9",priceDigits)),
       analysisPair('<bdi dir="ltr">EMA 21 · 15m</bdi>',strength("ema21",priceDigits)),
     ].join("");
-    const candleFields = [
-      analysisPair(legacy ? L("آخر 15 دقيقة","Latest 15 min") : L("آخر 5 دقائق","Latest 5 min"),patterns(candles?.patterns)),
-      analysisPair(legacy ? L("الـ15 دقيقة السابقة","Previous 15 min") : L("الـ5 دقائق السابقة","Previous 5 min"),patterns(candles?.previousPatterns)),
-      analysisPair(legacy ? L("آخر ساعة","Latest hour") : L("آخر 15 دقيقة","Latest 15 min"),patterns(legacy ? candles?.hourPatterns : candles?.quarterPatterns)),
-    ].join("");
     return `<div class="analysis-detail">
       <header><strong>${atEntry ? L("توافق الفحوص عند الدخول","Agreement at entry") : L("التحليل الفني والأساسي","Technical and fundamental review")}</strong>
         ${analysis?.status ? `<span data-status="${analysisState(analysis.status)}">${analysisLabel(analysis.status)}</span>` : ""}
       </header>
-      ${legacy?"":scoreBreakdown(analysis?.points)}
+      ${archived?"":scoreBreakdown(analysis?.points)}
       ${block("technical",L("التحليل الفني","Technical analysis"),techFields)}
-      ${block("candles",L("الشموع اليابانية","Japanese candlesticks"),candleFields)}
       ${block("fundamental",fundamental?.kind==="calendar" ? L("الأحداث الاقتصادية","Economic events") : L("التحليل الأساسي","Fundamental analysis"),fundamentalFields(fundamental))}
     </div>`;
   }
@@ -830,7 +798,7 @@
     if (!stats || !Number.isInteger(stats.total)) return "";
     const value = key => `<bdi data-stat="${key}">${Number.isInteger(stats[key]) ? stats[key] : "—"}</bdi>`;
     const scope = L("إشارات باتجاه محدد ودرجة 60 فأعلى في آخر مسح","Directional signals scoring 60 or higher in the latest scan");
-    const passed = L("توافق الاتجاه والشمعة والفحص الأساسي","Trend, candle and fundamental checks aligned");
+    const passed = L("توافق الفحصين الفني والأساسي","Technical and fundamental checks aligned");
     const summary = stats.total > 0
       ? `<strong>${passed}</strong><bdi class="mono" dir="ltr">${value("aligned")}/${value("total")}</bdi><span>${scope}</span>`
       : `<strong>${scope}</strong><bdi class="mono">${value("total")}</bdi><span>${passed} · ${value("aligned")}</span>`;
@@ -840,7 +808,6 @@
         ${analysisPair(L("بيانات مكتملة","Complete data"),value("complete"))}
         ${analysisPair(L("بيانات ناقصة","Missing data"),value("missing"))}
         ${analysisPair(L("اجتازت الفني","Technical passes"),value("technical"))}
-        ${analysisPair(L("اجتازت الشموع","Candle passes"),value("candles"))}
         ${analysisPair(L("اجتازت الأساسي","Fundamental passes"),value("fundamental"))}
       </dl>
       <p class="muted">${L("تتأثر نتيجة الدخول أيضًا بتوفر سعر مناسب وحدود المخاطرة.", "Paper entry also depends on the available quote and risk limits.")}</p>
@@ -850,8 +817,6 @@
   function screeningReason(reason) {
     const labels = {
       technical: ["الاتجاه أو الزخم لا يدعم الدخول", "Trend or momentum does not support entry"],
-      trigger: ["بانتظار كسر على 5 دقائق", "Waiting for a 5m swing break"],
-      candles: ["شمعة 5 دقائق لم تؤكد الاتجاه", "No confirmation from the 5-minute candle"],
       open: ["صفقة قيد المتابعة", "Existing position"], closed: ["السوق مغلق","Market closed"],
       spread: ["فارق الأسعار واسع", "Spread too wide"], delayed: ["بيانات متأخرة", "Delayed quote"],
       gap: ["فجوة سعرية", "Price gap"], waiting: ["انتظار اتجاه واضح","Waiting for direction"],
@@ -863,7 +828,7 @@
       market: ["اتجاه السوق", "Market direction"], liquidity: ["السيولة أو التذبذب", "Liquidity or volatility"],
       flow: ["ضغط التداول", "Trade flow"], resistance: ["زخم أو مقاومة", "Momentum or resistance"],
       retest: ["تأكيد الكسر", "Breakdown check"], funding: ["التمويل", "Funding"], oi: ["العقود المفتوحة", "Open interest"],
-      same_wave: ["تكرار الاتجاه في الشمعة", "Same direction in one candle"],
+      same_wave: ["تكرار الاتجاه في الفترة", "Same direction in one interval"],
       net_reward: ["الهدف بعيد بعد التكاليف", "Target too far after costs"], levels: ["ابتعاد السعر أو مستويات الصفقة", "Price drift or levels"],
       score: ["الدرجة أقل من 60 نقطة", "Score below 60"],
       stale: ["انتهت صلاحية القراءة", "Reading is out of date"],
@@ -894,17 +859,11 @@
     if (!decision || !Object.hasOwn(labels, decision.status) ||
         (["entered", "closed"].includes(decision.status) && !hasFill(o))) {
       if (o.side==="AVOID") return {status:"candidate",label:L("لا دخول جديد · السوق الفوري للشراء فقط","No new entry · spot is long only")};
-      if (o.side==="WAIT" && o.analysis?.candles?.reason==="indecision")
-        return {status:"candidate",label:L("انتظار · شمعة 5 دقائق بلا اتجاه واضح","Waiting · indecisive 5-minute candle")};
+      if (o.side==="WAIT") return {status:"candidate",label:L("انتظار · تعادل النقاط الفنية","Waiting · technical scores tied")};
       return {status:"candidate", label:["LONG", "SHORT"].includes(o.side) ? L("فرصة أولية", "Candidate") : L("لا دخول جديد", "No new entry")};
     }
-    if (decision.status === "rejected" && decision.reason === "trigger" && ["LONG","SHORT"].includes(o.side)) {
-      const waiting=o.side==="SHORT" ? L("انتظار كسر القاع (5د)","Awaiting 5m break below the low")
-        : L("انتظار اختراق القمة (5د)","Awaiting 5m break above the high");
-      return {status:decision.status,label:labels.rejected + " · " + waiting};
-    }
     const check = o.analysis?.[decision.reason];
-    const message = check && ["technical","candles","fundamental"].includes(decision.reason) && check.status!=="pass"
+    const message = check && ["technical","fundamental"].includes(decision.reason) && check.status!=="pass"
       ? analysisName(analysisReasons,check.reason) : "—";
     const reason = decision.status === "rejected" && decision.reason
       ? " · " + (message!=="—" ? message : screeningReason(decision.reason)) : "";
@@ -1042,19 +1001,17 @@
         ${screeningSummary(r.marketSkipped)}
       </details>
       <details class="journal-fold" id="entry-rules"><summary>${L("قواعد الدخول واحتساب التكاليف", "Entry rules and costs")}</summary>
-        <p>${L("يحدّد جسم شمعة 5 دقائق المغلقة اتجاه الإشارة. ننتظر عند الدوجي أو وجود نموذج معاكس. يجب أن يؤيد اتجاه 15 دقيقة أو 4 ساعات الإشارة. الحد الأدنى للدخول التجريبي 60 من 100.", "Each closed 5-minute candle sets the signal direction. A doji or opposing pattern blocks entry. Either the 15-minute or 4-hour trend must agree. The minimum paper entry score is 60/100.")}</p>
-        <p><strong>${L("توقيت الشراء على 5 دقائق","5m long timing")}</strong> · ${timingRule("LONG")}</p>
-        ${market==="futures" ? `<p><strong>${L("توقيت البيع على 5 دقائق","5m short timing")}</strong> · ${timingRule("SHORT")}</p>` : ""}
-        <p>${L("يراجع التحليل الأساسي نشاط شبكة بيتكوين أو معروض الذهب المرمّز. يمنع التعارض الدخول. لا تضيف ضوابط التنفيذ والمخاطرة نقاطًا إلى الدرجة.", "Fundamental checks cover Bitcoin network activity or tokenized gold supply. A conflict blocks entry. Execution and risk controls do not add points to the score.")}</p>
-        <p>${L("تعتمد المحاكاة على سعر الشراء أو البيع المتاح في السوق المحدد. مسافة الوقف هي الأكبر بين 3 أضعاف متوسط المدى الحقيقي على 15 دقيقة و0.8% من إغلاق شمعة الإشارة. الهدف الصافي 1.25 ضعف المخاطرة بعد التكاليف وقبل التمويل.", "The simulation uses the available ask or bid in the selected market. The stop uses the larger of 3 times the 15-minute ATR and 0.8% of the signal candle close. The net target is 1.25 times risk after costs and before funding.")}</p>
+        <p>${directionRule()} ${L("الحد الأدنى للدخول التجريبي 60 من 100. يضيف اجتياز الفحص الأساسي 5 نقاط، ويمنع التعارض الدخول.", "Paper entries require 60/100. Passing the fundamental check adds 5 points. A conflict blocks entry.")}</p>
+        <p>${L("يراجع التحليل الأساسي نشاط شبكة بيتكوين أو معروض الذهب المرمّز. لا تضيف ضوابط التنفيذ والمخاطرة نقاطًا إلى الدرجة.", "Fundamental checks cover Bitcoin network activity or tokenized gold supply. Execution and risk controls do not add points to the score.")}</p>
+        <p>${L("تعتمد المحاكاة على سعر الشراء أو البيع المتاح في السوق المحدد. مسافة الوقف هي الأكبر بين 3 أضعاف متوسط المدى الحقيقي على 15 دقيقة و0.8% من سعر الإشارة. الهدف الصافي 1.25 ضعف المخاطرة بعد التكاليف وقبل التمويل.", "The simulation uses the available ask or bid in the selected market. The stop uses the larger of 3 times the 15-minute ATR and 0.8% of the signal price. The net target is 1.25 times risk after costs and before funding.")}</p>
         <p>${L("لكل أصل صفقة واحدة مفتوحة بين السوقين. ننتظر 15 دقيقة بعد إغلاقها قبل إعادة الدخول على الأصل نفسه.", "Only one position per asset can be open across both markets. The simulation waits 15 minutes after closing it before re-entry.")}</p>
-        <p>${L("تبدأ مهلة الدخول عند إغلاق شمعة الإشارة وتستمر أقل من دقيقتين. تُستبعد الإشارة إذا سبق أن لمس السعر الهدف أو الوقف أو تعذّر التحقق من حركة السعر قبل الدخول.", "The entry window closes two minutes after the signal candle closes. A prior target or stop touch, or an incomplete price history, rules out entry.")}</p>
+        <p>${L("تبدأ مهلة الدخول عند إغلاق فترة الإشارة وتستمر أقل من دقيقتين. تُستبعد الإشارة إذا سبق أن لمس السعر الهدف أو الوقف أو تعذّر التحقق من حركة السعر قبل الدخول.", "The entry window closes two minutes after the signal interval closes. A prior target or stop touch, or an incomplete price history, rules out entry.")}</p>
         <p>${capital} ${L("تُحتسب رسوم 0.1% وانزلاق 0.05% لكل جانب. يُقاس العائد مقابل المخاطرة بعدهما وقبل التمويل. وقت الخروج تقديري بدقة دقيقة، ولا يسبق وقت الدخول.", "Each side incurs 0.1% fees and 0.05% slippage. Reward to risk accounts for both before funding. Exit times use minute resolution and cannot precede the fill.")}</p>
       </details>
       <p class="journal-equity">${L("قيمة المحفظة المشتركة لكل نسخ V3 في السوقين", "Combined equity across both markets and all V3 versions")} <strong><bdi dir="ltr">$${Number(r.equity).toFixed(2)} / $1,000</bdi></strong></p>
       ${earlier.length || legacy.length ? `<details class="journal-fold" id="legacy-v3">
         <summary>${L("أرشيف V3 بالقواعد والأصول السابقة", "V3 archive · earlier rules and assets")} · ${L("مفتوحة", "Open")} ${r.open.length - entries.length} · ${L("مغلقة", "Closed")} ${r.count - (row?.count ?? exits.length)}</summary>
-        <p class="muted">${L("يحتفظ كل إصدار بقواعد خروجه. استخدمت نسخ S6 وF6 وS7 وF7 وS9 وF9 وS10 وF10 هدفًا واحدًا، والإصدارات الأقدم خروجًا جزئيًا. نتائج الأرشيف منفصلة عن الإصدار الحالي.", "Each version retains its exit rules. S6, F6, S7, F7, S9, F9, S10 and F10 used one target. Earlier versions used partial exits. The current summary excludes this archive.")}</p>
+        <p class="muted">${L("يحتفظ كل إصدار بقواعد خروجه. استخدمت نسخ S6 وF6 وS7 وF7 وS9 وF9 وS10 وF10 وS11 وF11 هدفًا واحدًا، والإصدارات الأقدم خروجًا جزئيًا. نتائج الأرشيف منفصلة عن الإصدار الحالي.", "Each version retains its exit rules. S6, F6, S7, F7, S9, F9, S10, F10, S11 and F11 used one target. Earlier versions used partial exits. The current summary excludes this archive.")}</p>
         ${rulesBreakdown(earlier)}
         <div class="paper-list">${legacy.map(v3Trade).join("")}</div>
       </details>` : ""}`;
@@ -1161,7 +1118,7 @@
     ok:["تسعير متاح","Quote available"], closed:["السوق مغلق","Market closed"],
     delayed:["تأخّر التسعير","Delayed quote"], unavailable:["التسعير غير متاح","Quote unavailable"],
     invalid_quote:["تعذّر التحقق من السعر","Quote could not be verified"],
-    invalid_candles:["بيانات شموع غير صالحة","Invalid candle data"],
+    invalid_candles:["بيانات أسعار غير صالحة","Invalid price data"],
     history_missing:["سجل الأسعار غير مكتمل","Price history incomplete"],
   };
   const fxPrice = price => Number.isFinite(price) && price>0 ? price.toFixed(5) : "—";
@@ -1203,36 +1160,37 @@
         ${Number.isFinite(trade.plannedLoss) ? `<span>${L("المخاطرة المخططة","Planned risk")} <bdi dir="ltr">$${trade.plannedLoss.toFixed(2)}</bdi></span>` : ""}
       </div>
       ${tradeTimes(trade.issuedAt,trade.start,trade.exit,closed?"closed":"open")}
-      ${trade.analysis ? `<details class="entry-analysis" data-entry="fx-${escapeHtml(trade.start)}"><summary>${L("التحليل عند الدخول","Analysis at entry")}</summary>${analysisDetail(trade.analysis,true,trade.rules==="FX10",true)}</details>` : ""}
+      ${trade.analysis ? `<details class="entry-analysis" data-entry="fx-${escapeHtml(trade.start)}"><summary>${L("التحليل عند الدخول","Analysis at entry")}</summary>${analysisDetail(trade.analysis,true,trade.rules)}</details>` : ""}
     </article>`;
   }
 
   function fxJournal(journal) {
-    if (!journal || journal.current!=="FX11") return `<p class="journal-warning">${L("سجل محاكاة الفوركس غير متاح.","Forex journal unavailable.")}</p>`;
-    const rows = items => (items || []).filter(x=>x.symbol==="EURUSD" && x.rules==="FX11");
+    if (!journal || journal.current!=="FX12") return `<p class="journal-warning">${L("سجل محاكاة الفوركس غير متاح.","Forex journal unavailable.")}</p>`;
+    const rows = items => (items || []).filter(x=>x.symbol==="EURUSD" && x.rules==="FX12");
     const open=rows(journal.open), closed=rows(journal.closed);
-    const summary=journal.byRules?.find(x=>x.rules==="FX11");
-    const legacy=journal.byRules?.find(x=>x.rules==="FX10");
-    const previous=[...(journal.open||[]),...(journal.closed||[])].filter(t=>t.symbol==="EURUSD" && t.rules==="FX10");
+    const summary=journal.byRules?.find(x=>x.rules==="FX12");
+    const prior=t=>["FX10","FX11"].includes(t.rules);
+    const legacy=(journal.byRules||[]).filter(prior);
+    const previous=[...(journal.open||[]),...(journal.closed||[])].filter(t=>t.symbol==="EURUSD" && prior(t));
     const usd = x => Number.isFinite(x) ? `<bdi dir="ltr">$${x.toFixed(2)}</bdi>` : "—";
     const stat = (label,value,css="") => `<div class="journal-metric"><span>${label}</span><strong class="${css}">${value}</strong></div>`;
     return `<section id="fx-journal" class="block">
-      <header class="journal-header"><h2>${L("سجل محاكاة الفوركس","Forex paper journal")}</h2><span class="journal-tag">FX11</span></header>
-      <p class="muted">${L("رصيد الفوركس مستقل بدأ بألف دولار ويشمل الإصدارات السابقة. أرقام الإغلاقات تخص FX11 فقط.","The separate $1,000 forex account includes prior versions. Closing figures cover FX11 only.")}</p>
+      <header class="journal-header"><h2>${L("سجل محاكاة الفوركس","Forex paper journal")}</h2><span class="journal-tag">FX12</span></header>
+      <p class="muted">${L("رصيد الفوركس مستقل بدأ بألف دولار ويشمل الإصدارات السابقة. أرقام الإغلاقات تخص FX12 فقط.","The separate $1,000 forex account includes prior versions. Closing figures cover FX12 only.")}</p>
       <div class="journal-metrics">
         ${stat(L("قيمة الحساب","Equity"),usd(journal.equity))}
         ${stat(L("الرصيد النقدي","Cash"),usd(journal.cash))}
         ${stat(L("صافي المغلقة","Closed net"),summary?.count ? amount(summary.net) : "—",netColor(summary?.net))}
         ${stat(L("الصفقات المغلقة","Closed trades"),Number.isInteger(summary?.count)?summary.count:"—")}
       </div>
-      <h3>${L("الصفقات المفتوحة","Open trades")} · FX11 · ${open.length}</h3>
+      <h3>${L("الصفقات المفتوحة","Open trades")} · FX12 · ${open.length}</h3>
       ${open.length ? `<div id="fx-open" class="paper-list">${open.map(fxTrade).join("")}</div>` : `<p class="journal-empty">${L("لا توجد صفقة مفتوحة حاليًا.","No open position.")}</p>`}
       ${journal.open?.length ? `<p class="meta-line">${L("تعتمد قيمة الحساب على آخر سعر متاح للمركز المفتوح.", "Equity uses the last available mark for the open position.")}</p>` : ""}
       ${closed.length ? `<details id="fx-history" class="journal-fold"><summary>${L("آخر الصفقات المغلقة","Recent closes")} · ${closed.length}</summary>
         <div class="paper-list">${closed.map(fxTrade).join("")}</div></details>` : ""}
-      ${previous.length || legacy?.count || legacy?.open ? `<details id="fx-legacy" class="journal-fold">
-        <summary>${L("أرشيف الفوركس","Forex archive")} · FX10 · ${L("مفتوحة","Open")} ${legacy?.open ?? previous.filter(t=>!t.exit).length}</summary>
-        ${legacy ? rulesBreakdown([legacy]) : ""}
+      ${previous.length || legacy.some(row=>row.count || row.open) ? `<details id="fx-legacy" class="journal-fold">
+        <summary>${L("أرشيف الفوركس","Forex archive")} · ${L("مفتوحة","Open")} ${previous.filter(t=>!t.exit).length}</summary>
+        ${legacy.length ? rulesBreakdown(legacy) : ""}
         <div class="paper-list">${previous.map(fxTrade).join("")}</div>
       </details>` : ""}
     </section>`;
@@ -1240,7 +1198,7 @@
 
   function fxDecision(f,signal) {
     const selection = signal?.selection;
-    const match = trade=>trade.symbol==="EURUSD" && trade.rules==="FX11" && trade.side===signal.side &&
+    const match = trade=>trade.symbol==="EURUSD" && trade.rules==="FX12" && trade.side===signal.side &&
       trade.signalCandleAt===signal.signalCandleAt;
     const filled = selection?.status==="entered" && f.journal?.open?.some(match);
     const closed = selection?.status==="entered" && f.journal?.closed?.some(match);
@@ -1253,9 +1211,8 @@
     const label = Object.hasOwn(statuses,selection?.status) ? statuses[selection.status] : L("لا دخول جديد","No new entry");
     const note = selection?.reason==="fundamental" && signal?.analysis?.fundamental?.reason==="calendar_event"
       ? "calendar_event" : selection?.reason;
-    const layer = ["technical","candles"].includes(note) ? signal?.analysis?.[note] : null;
-    const message = signal?.side==="WAIT" && signal?.analysis?.candles?.reason==="indecision"
-      ? analysisName(analysisReasons,"indecision") : layer ? analysisName(analysisReasons,layer.reason) : "—";
+    const message = signal?.side==="WAIT" ? L("تعادل النقاط الفنية","Technical scores tied")
+      : note==="technical" ? analysisName(analysisReasons,signal.analysis?.technical?.reason) : "—";
     const reason = !filled && note && note!=="ok" ? " · "+(message==="—" ? screeningReason(note) : message) : "";
     return `<div class="signal-assessment"><strong class="selection ${filled?"selection-entered":"selection-candidate"}">${label}${reason}</strong>
       <span class="side ${filled?sideClass(signal.side):"candidate-side"}">${filled ? sideLabel(signal.side) : signalDirection(signal)}</span></div>`;
@@ -1299,14 +1256,14 @@
         <span>ATR · 15m <bdi>${fxPrice(signal.indicators?.atr)}</bdi></span></div>
         ${analysisStrip(signal.analysis)}
         <p class="meta-line">${L("حد الدخول 60 من 100. الدرجة لا تعني احتمال الربح.", "Paper entry threshold 60/100. This score is not a win probability.")}</p>
-        <div class="trade-times"><span>${issuedLine(signal.issuedAt)}</span>${signal.selection?.at && signal.selection.at!==Date.parse(signal.issuedAt) ? `<span>${L("وقت القرار","Decision time")} ${timeStamp(signal.selection.at)}</span>` : ""}<span>${L("إغلاق شمعة 5 دقائق","5-minute candle close")} ${timeStamp(signal.signalCandleAt)}</span></div>
-        <details id="fx-analysis" class="journal-fold"><summary>${L("تفاصيل التحليل والأحداث","Analysis and calendar")}</summary>${analysisDetail(signal.analysis,false,false,true)}</details>` : ""}
+        <div class="trade-times"><span>${issuedLine(signal.issuedAt)}</span>${signal.selection?.at && signal.selection.at!==Date.parse(signal.issuedAt) ? `<span>${L("وقت القرار","Decision time")} ${timeStamp(signal.selection.at)}</span>` : ""}<span>${L("إغلاق فترة 5 دقائق","5-minute close")} ${timeStamp(signal.signalCandleAt)}</span></div>
+        <details id="fx-analysis" class="journal-fold"><summary>${L("تفاصيل التحليل والأحداث","Analysis and calendar")}</summary>${analysisDetail(signal.analysis)}</details>` : ""}
     </article>
     ${fxJournal(f.journal)}
     <details class="block journal-fold" id="fx-rules"><summary>${L("قواعد محاكاة الفوركس","Forex simulation rules")}</summary>
       <p>${L("يُفحص السوق كل 5 دقائق. الأسعار المعروضة لقطة إرشادية لها توقيت محدد. عند الدخول، يجب أن يقل عمر التسعير عن دقيقتين وألا يتجاوز الفارق 3 نقاط.", "A check runs every 5 minutes. Quotes are timestamped, indicative snapshots. Entry requires a quote less than two minutes old with a spread of at most 3 pips.")}</p>
-      <p>${L("الحد الأدنى 60 نقطة للدخول التجريبي. يحدّد جسم شمعة 5 دقائق المغلقة اتجاه الإشارة. ننتظر عند الدوجي أو وجود نموذج معاكس. يجب أن يؤيد اتجاه 15 دقيقة أو 4 ساعات الإشارة. يتوقف الدخول حول الأحداث الاقتصادية عالية التأثير من 15 دقيقة قبل الحدث إلى 15 دقيقة بعده عند توفر التقويم. بعد إغلاق صفقة، ننتظر 15 دقيقة قبل الدخول التالي.", "Paper entry requires 60 points. A closed 5-minute candle sets the direction. The 15-minute or 4-hour trend must agree. A doji or opposing pattern blocks entry. Where calendar data is available, entry is blocked within 15 minutes of a high-impact event. There is a 15-minute cooldown after each close.")}</p>
-      <p>${L("تفتح المحاكاة صفقات الشراء بسعر شراء اليورو، وصفقات البيع بسعر بيعه. عند التحقق من الخروج بشموع منتصف السعر نستخدم نصف فارق الدخول لتقدير السعر المتاح.", "Longs open at the ask and shorts at the bid. For exits checked against mid-price candles, the simulation estimates the executable price using half of the opening spread.")}</p>
+      <p>${directionRule()} ${L("حد الدخول 60 نقطة. يُضيف اجتياز الفحص الأساسي 5 نقاط. عند توفّر التقويم نمنع الدخول خلال 15 دقيقة قبل الحدث عالي التأثير وبعده. ننتظر 15 دقيقة بعد إغلاق الصفقة.", "Entry requires 60 points. A fundamental pass adds 5 points. With calendar data, a high-impact event blocks entry for 15 minutes before and after it. There is a 15-minute cooldown after each close.")}</p>
+      <p>${L("تفتح المحاكاة صفقات الشراء بسعر شراء اليورو، وصفقات البيع بسعر بيعه. عند التحقق من الخروج باستخدام منتصف السعر نستخدم نصف فارق الدخول لتقدير السعر المتاح.", "Longs open at the ask and shorts at the bid. For exits checked against mid-prices, the simulation estimates the executable price using half of the opening spread.")}</p>
       <p>${L("الهامش حتى 100 دولار برافعة 10×. المخاطرة المخططة حتى 5 دولارات قبل الفجوات. الوقف عند الأكبر بين 1.6 ضعف متوسط المدى الحقيقي على 15 دقيقة و3 أضعاف الفارق. الهدف 1.25 ضعف المخاطرة، وحد المدة 4 ساعات تداول.", "Up to $100 margin at 10× leverage. Planned risk is at most $5 before gaps. The stop uses the larger of 1.6 times 15-minute ATR and three spreads. The target is 1.25 times risk. Time limit is four trading hours.")}</p>
     </details>`;
     root.querySelectorAll("details[id],details[data-entry]").forEach(node=>{ if (openDetails.includes(node.id || node.dataset.entry)) node.open=true; });
@@ -1408,8 +1365,8 @@
         [t("colRR"), rr(signal.riskReward)],
       ] : [[t("currentPrice"), fmt(signal.currentPrice)]]),
       [t("colScore"), `${gradeLabel(signal)} · ${L("ليست احتمال ربح","not a win probability")}`],
-      ...(Number.isFinite(signal.signalPrice) ? [[L("سعر الإشارة عند إغلاق الشمعة","Signal candle close price"), fmt(signal.signalPrice)]] : []),
-      [L("إغلاق شمعة 5 دقائق","5-minute candle close time"), dubaiTime(signal.signalCandleAt)],
+      ...(Number.isFinite(signal.signalPrice) ? [[L("سعر الإشارة عند إغلاق الفترة","Signal close price"), fmt(signal.signalPrice)]] : []),
+      [L("إغلاق فترة 5 دقائق","5-minute close time"), dubaiTime(signal.signalCandleAt)],
       ...(filled && signal.selection?.status !== "closed" ? [[L("انتهاء المدة", "Time limit"), dubaiTime(signal.expiresAt)]] : []),
       ...(signal.tradeType === "futures" && signal.funding?.available ? [
         [L("معدل التمويل المبلّغ", "Reported funding rate"), signal.funding?.available ? `${(signal.funding.lastFundingRate*100).toFixed(4)}% · ${dubaiTime(signal.funding.observedAt)}` : L("غير متاح", "Unavailable")],

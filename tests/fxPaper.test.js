@@ -32,11 +32,11 @@ function fixture(d=1,cutoff=end) {
   return {q,s:analyzeFx(candles,macro,cutoff+10000),p:initial()};
 }
 
-test('FX11 uses closed M5 timing and M15 volatility, and reconsiders after five minutes',async()=>{
+test('FX12 uses closed M5 timing and M15 volatility, and reconsiders after five minutes',async()=>{
   const {s,q,p} = fixture();
   assert.equal(s.signalCandleAt,iso(end-1));
   assert.equal(s.analysis.end,end);
-  assert.equal(s.strategyVersion,'FX11');
+  assert.equal(s.strategyVersion,'FX12');
   assert.deepEqual(s.timeframesAnalyzed,['4h','15m','5m']);
   closeTo(s.indicators.atr,atr(q.candles['15m']).at(-1));
   await update(p,at,deps({...q,bid:1.0998,ask:1.1002}));
@@ -45,10 +45,10 @@ test('FX11 uses closed M5 timing and M15 volatility, and reconsiders after five 
   await update(p,next,deps(fixture(1,end+5*minute).q,next));
   assert.equal(p.decision.end,end+5*minute);
   assert.equal(p.active.length,1);
-  assert.equal(p.active[0].rules,'FX11');
+  assert.equal(p.active[0].rules,'FX12');
 });
 
-test('FX11 accepts only complete synchronized frames and cannot qualify a doji',async()=>{
+test('FX12 accepts only complete synchronized frames',()=>{
   const {q}=fixture();
   const minimum={'5m':21,'15m':34,'4h':21};
   const frames=Object.fromEntries(Object.entries(minimum).map(([tf,n])=>[tf,q.candles[tf].slice(-n)]));
@@ -61,11 +61,29 @@ test('FX11 accepts only complete synchronized frames and cannot qualify a doji',
     gap[tf].splice(-5,1);
     assert.equal(analyzeFx(gap,macro,at),null);
   }
-  const bar=q.candles['5m'].at(-1);
-  bar.open=bar.close;
-  const p=await update(initial(),at,deps(q));
-  assert.equal(p.snapshot.signal.side,'WAIT');
-  assert.equal(p.active.length,0);
+});
+
+test('FX12 ignores doji and opposite body direction when the indicator inputs are unchanged',async()=>{
+  for(const d of [1,-1]){
+    const {q,s}=fixture(d);
+    assert.equal(s.side,d>0?'LONG':'SHORT');
+    assert.equal('candles' in s.analysis,false);
+    assert.equal('pattern' in s.analysis.points,false);
+    assert.equal('patterns' in s.indicators,false);
+    for(const change of [0,.00006]){
+      for(const bars of Object.values(q.candles)){
+        const last=bars.at(-1);
+        last.open=last.close+d*change;
+      }
+      const p=await update(initial(),at,deps(q));
+      assert.equal(p.snapshot.signal.side,s.side);
+      assert.equal(p.snapshot.signal.score,s.score);
+      assert.deepEqual(p.snapshot.signal.analysis,s.analysis);
+      assert.equal(p.active.length,1);
+      assert.equal(p.active[0].side,s.side);
+      assert.equal('candles' in p.active[0].analysis,false);
+    }
+  }
 });
 
 test('FX calendar blocks high-impact scheduled US/EU events within 15 minutes and marks missing feeds',async()=>{
@@ -98,37 +116,39 @@ test('FX rejects delayed, post-window, wide-spread, drifted, conflicted or weak 
   assert.equal(entryReason(p,{...s,signalCandleAt:iso(end-1-5*minute)},q,at),'late');
   assert.equal(entryReason({...p,closed:[{exit:at-15*minute+1}]},s,q,at),'cooldown');
   assert.equal(entryReason({...p,closed:[{exit:at-15*minute}]},s,q,at),null);
-  for (const key of ['fundamental','technical','candles']) {
+  for (const key of ['fundamental','technical']) {
     const analysis = {...s.analysis,[key]:{status:'conflict'}};
     assert.equal(entryReason(p,{...s,analysis},q,at),key);
   }
+  const legacyAnalysis = {...s.analysis,candles:{status:'conflict'}};
+  assert.equal(entryReason(p,{...s,analysis:legacyAnalysis},q,at),null);
 });
 
-test('FX11 does not reclassify FX10 positions, accounting, or carry over an obsolete decision',async()=>{
+for (const legacy of ['FX10','FX11']) test('FX12 preserves '+legacy+' open positions and historical results without carrying over its decisions',async()=>{
   const {p,q,s}=fixture();
   openTrade(p,s,q,at-6*minute);
   const old=p.active[0];
-  old.rules='FX10';
-  p.decision={end,signal:{strategyVersion:'FX10',selection:{status:'entered'}}};
+  old.rules=legacy;
+  old.analysis.candles={status:'pass',patterns:['hammer']};
+  p.decision={rules:legacy,end,signal:{strategyVersion:legacy,selection:{status:'entered'}}};
   p.snapshot={...q,signal:p.decision.signal};
   p.last=at-5000;
   const start=view(p,at);
   assert.equal(start.signal,null);
-  assert.equal(start.journal.byRules.find(r=>r.rules==='FX10').open,1);
+  assert.equal(start.journal.byRules.find(r=>r.rules===legacy).open,1);
   await update(p,at,deps(q,at,async from=>[{...bar(from),high:old.targets[0]+.0001}]));
   assert.equal(p.closed.length,1);
-  assert.equal(p.closed[0].rules,'FX10');
+  assert.equal(p.closed[0].rules,legacy);
+  assert.deepEqual(p.closed[0].analysis,old.analysis);
   assert.equal(p.active.length,0);
-  assert.equal(p.decision.rules,'FX11');
+  assert.equal(p.decision.rules,'FX12');
   assert.equal(p.decision.signal.selection.reason,'cooldown');
   const {journal}=view(p,at);
-  assert.equal(journal.current,'FX11');
+  assert.equal(journal.current,'FX12');
   assert.equal(journal.count,1);
   closeTo(journal.net,p.closed[0].net);
-  assert.deepEqual(journal.byRules,[
-    {rules:'FX11',count:0,wins:0,net:0,open:0},
-    {rules:'FX10',count:1,wins:1,net:p.closed[0].net,open:0}
-  ]);
+  assert.deepEqual(journal.byRules,['FX12','FX11','FX10'].map(rules=>rules===legacy?
+    {rules,count:1,wins:1,net:p.closed[0].net,open:0}:{rules,count:0,wins:0,net:0,open:0}));
 });
 
 test('FX update persists both entries and vetoes across same-candle retries and restarts',async()=>{

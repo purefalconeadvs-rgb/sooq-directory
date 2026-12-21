@@ -14,7 +14,7 @@ function screened(cache, journal, now = Date.now()) {
     const {takeProfit1,takeProfit2,takeProfit3,...row} = s;
     const waiting = !['LONG','SHORT'].includes(s.side);
     const end = Date.parse(s.signalCandleAt)+1;
-    const fresh = now>=end && now-end<(s.version11?300000:900000);
+    const fresh = now>=end && now-end<(s.version12?300000:900000);
     const trade = !waiting && fresh && cache.market===s.tradeType && trades.find(t=>hasSignal(t,s));
     if (trade) {
       return {...row, strategyVersion:rules,analysis:trade.analysis??null,
@@ -55,7 +55,7 @@ function eligibleSignal(row,now=Date.now()){
  const sel=row.selection;
  return sel?.status==='entered'&&sel.qualifiedAtEntry===true&&sel.at>=end&&sel.at<=now&&
   now-end<entryWindow&&Number.isFinite(row.score)&&row.score>=minGrade(row)&&row.score<=1&&
-  (!row.focus || (row.analysis?.fundamental?.status==='pass' && row.analysis?.candles?.status==='pass'))&&
+  (!row.focus || (row.analysis?.fundamental?.status==='pass' && (row.version12 || row.analysis?.candles?.status==='pass')))&&
   (row.side==='LONG'||(row.tradeType==='futures'&&row.side==='SHORT'))&&
   row.strategyVersion===rulesFor(row.tradeType)&&!layerReason(row,now)&&
   [row.entryPrice,row.target,row.stopPrice].every(v=>Number.isFinite(v)&&v>0);

@@ -22,7 +22,7 @@ export async function readPerformance(ctx,market){
 export async function runLedgers(store,runtimes,now=Date.now()){
  const base=async()=>{
   const p=await store.get('journal')||sim.metrics();
-  if(p.assessmentVersion!==11){p.assessmentVersion=11;p.assessmentStartedAt=now;}
+  if(p.assessmentVersion!==12){p.assessmentVersion=12;p.assessmentStartedAt=now;}
   await sim.cycle(p,runtimes,now);
   await store.setJSON('journal',p);
   console.log('V3 saved',p.last,p.active.length,p.closed.length,JSON.stringify(p.skipped));

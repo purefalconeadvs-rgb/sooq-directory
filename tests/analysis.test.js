@@ -51,7 +51,7 @@ test('preserve all three entry checks on rescans without granting prior version 
  const {p,signal,scan,run}=scene();
  p.closed=Array.from({length:30},(_,i)=>({market,side:'LONG',rules:'S7',size:100,price:100,exitPrice:101,net:2,exit:i,fees:.2}));
  await run();assert.equal(p.active.length,1);
- const t=p.active[0];assert.equal(t.rules,'S11');assert.equal(t.qualifiedAtEntry,false);
+ const t=p.active[0];assert.equal(t.rules,'S12');assert.equal(t.qualifiedAtEntry,false);
  assert.equal(t.targets.length,1);assert.equal(t.evidenceAtEntry.n,0);
  signal.analysis.candles.status='conflict';signal.analysis.status='conflict';
  assert.equal(t.analysis.candles.status,'pass');

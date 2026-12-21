@@ -167,7 +167,7 @@ test('report scopes both raw journals by fill time, market and version, with dra
   const spot={symbol:'ETHUSDT',market:'spot',start:end,exit:end+2,fees:1,net:4,targets:[103]};
   const rows=rules=>[{...spot,rules,net:-3,exit:end+3},{...spot,rules,net:2,exit:end+4},{...spot,rules},
     {...spot,rules,start:end-1},{...spot,rules,market:'futures'},{...spot,rules:'S6'}];
-  trial.closed=rows('X8');p.closed=rows('S11');
+  trial.closed=rows('X8');p.closed=rows('S12');
   trial.active=[{...spot,rules:'X8',score:80}];
   const r=trialReport(trial,p,'spot');
   assert.deepEqual(r.baseline,{n:3,wins:2,net:3,fees:3,drawdown:3,open:0});

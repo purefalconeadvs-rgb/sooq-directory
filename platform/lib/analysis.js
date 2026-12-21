@@ -20,12 +20,11 @@ function layerReason(signal,at){
  if(!a||a.end!==Date.parse(signal.signalCandleAt)+1||a.side!==signal.side||
     a.technical?.status!=='pass')return 'technical';
  if(sFocused(signal)){
-  if(!['pass','neutral'].includes(a.candles?.status))return 'candles';
+  if(!signal.version12&&!['pass','neutral'].includes(a.candles?.status))return 'candles';
   const f=a.fundamental;
   // A temporarily missing auxiliary metric is transparent, never a positive vote.
   if(!f || f.reason==='mismatch')return 'fundamental_missing';
-  if(signal.version11 && f.status==='pass' && f.kind!==(signal.baseAsset==='BTC'?'network':'supply'))return 'fundamental_missing';
-  if(signal.version11 && f.status!=='conflict' && a.candles.trigger!==true)return 'trigger';
+  if(signal.version12 && f.status==='pass' && f.kind!==(signal.baseAsset==='BTC'?'network':'supply'))return 'fundamental_missing';
   if(f.status==='unavailable')return null;
   if(f.status!=='pass')return 'fundamental';
  }else if(a.candles?.status!=='pass')return 'candles';
@@ -37,9 +36,9 @@ function layerReason(signal,at){
  if(f.status!=='pass'||(!sFocused(signal)&&a.status!=='pass'))return 'fundamental';
  return null;
 }
-function analysisStats(rows){
- const stats={total:0,technical:0,candles:0,fundamental:0,complete:0,missing:0,aligned:0};
- const layers=['technical','candles','fundamental'];
+function analysisStats(rows,current=rows.some(r=>r.version12)){
+ const stats={total:0,technical:0,...(current?{}:{candles:0}),fundamental:0,complete:0,missing:0,aligned:0};
+ const layers=current?['technical','fundamental']:['technical','candles','fundamental'];
  for(const row of rows){
   if(!['LONG','SHORT'].includes(row.side)||!Number.isFinite(row.score)||row.score<minGrade(row)||row.score>1)continue;
   stats.total++;

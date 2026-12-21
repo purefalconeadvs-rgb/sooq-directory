@@ -64,7 +64,7 @@ test('runtime isolates caches and restricts metadata, analyses and every radar l
   assert.deepEqual(calls.sort(),[...targets.flatMap(x=>[x+'-5m',x+'-15m',x+'-4h']),'fundamentals'].sort());
   assert.deepEqual(scan.tickers.map(row=>row.symbol),targets);
   assert.deepEqual(scan.opportunities.map(row=>row.symbol).sort(),targets);
-  assert.ok(scan.opportunities.every(x=>x.focus&&x.version11&&x.primaryTf==='5m'&&x.tradeType===market&&x.trades24h===5000));
+  assert.ok(scan.opportunities.every(x=>x.focus&&x.version12&&x.primaryTf==='5m'&&x.tradeType===market&&x.trades24h===5000));
   const meta=await getStore(rt.cacheStoreName).get('exchange-info');
   assert.deepEqual(meta.symbols.map(row=>row.symbol).sort(),targets);
   const bad=instrument('ETH');
@@ -228,11 +228,11 @@ test('focus cache cannot cross a 5m close, including in-flight snapshots and sta
    const asOf=new Date(at).toISOString();
    if(++calls===1)at+=2;
    return {asOf,updatedAt:asOf,schemaVersion:CACHE_SCHEMA_VERSION,coverage:{},
-    opportunities:[{...instrument('BTC'),focus:true,version11:true,tradeType:'spot'}]};
+    opportunities:[{...instrument('BTC'),focus:true,version12:true,tradeType:'spot'}]};
   }
  });
- assert.equal(CACHE_SCHEMA_VERSION,11);
- assert.match(rt.cacheStoreName,/btc-paxg-usdt-v11$/);
+ assert.equal(CACHE_SCHEMA_VERSION,12);
+ assert.match(rt.cacheStoreName,/btc-paxg-usdt-v12$/);
  store.set('dashboard',{schemaVersion:9,focus:true,market:'spot',source:rt.source,
   asOf:new Date(at-2).toISOString(),opportunities:[instrument('BTC')]});
  assert.equal(await rt.loadCache(),null);
@@ -374,13 +374,13 @@ test('a focused cache write completing after a boundary refreshes before returni
  const rt=createRuntime('test',{focus:true,
   getStore:()=>({get:async()=>null,setJSON:async()=>{at+=2;}}),
   runScan:async()=>{calls++;return {schemaVersion:CACHE_SCHEMA_VERSION,asOf:new Date(at).toISOString(),
-   coverage:{},opportunities:[{...instrument('BTC'),focus:true,version11:true,tradeType:'spot'}]};}
+   coverage:{},opportunities:[{...instrument('BTC'),focus:true,version12:true,tradeType:'spot'}]};}
  });
  const x=await rt.getFreshCache();
  assert.equal(calls,2);assert.equal(Date.parse(x.asOf),now+300001);
 });
 
-test('v11 evaluates each side from the last closed 5m price and forwards the instrument analysis unchanged',async t=>{
+test('v12 evaluates each side from the last closed 5m price and forwards the instrument analysis unchanged',async t=>{
  const strategy=require('../platform/lib/strategy11');
  const at=now+300000,asOf=new Date(at-1).toISOString();
  t.mock.method(Date,'now',()=>at);
@@ -392,7 +392,7 @@ test('v11 evaluates each side from the last closed 5m price and forwards the ins
   premiumIndex:async()=>[],
   klines:async(_,tf)=>bars(tf).map(b=>tf==='5m'?{...b,openTime:b.openTime+300000,closeTime:b.closeTime+300000,takerBuy:undefined}:b),
  };
- const analysis={status:'pass',test:'v11'};
+ const analysis={status:'pass',test:'v12'};
  t.mock.method(strategy,'evaluate',(frames,fundamental,market)=>{
   assert.equal(market,'futures');
   assert.deepEqual(Object.keys(frames).sort(),['15m','4h','5m']);
@@ -417,5 +417,5 @@ test('v11 evaluates each side from the last closed 5m price and forwards the ins
  assert.equal(signal.signalPrice,178);
  assert.equal(signal.signalCandleAt,asOf);
  assert.equal(signal.flow,null);
- assert.equal(signal.version11,true);
+ assert.equal(signal.version12,true);
 });

@@ -44,7 +44,7 @@ function comparison(closed){
 }
 
 function delayReason(end,now,s){
- if(!Number.isSafeInteger(end)||end%(s?.version11?300000:900000)!==0||now<end)return 'unsynced';
+ if(!Number.isSafeInteger(end)||end%(s?.version12?300000:900000)!==0||now<end)return 'unsynced';
  return now-end>=entryWindow?'late':null;
 }
 

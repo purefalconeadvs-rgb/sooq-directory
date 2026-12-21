@@ -8,7 +8,7 @@ const {plan,minGrade,maxDistance,comparePicks,sameWave,liquid,fee,slip,weights,r
 const {entryMinute}=require('./entryMinute');
 const {evidence,comparison,delayReason,pathReason}=require('./quality');
 const {layerReason,analysisStats}=require('./analysis');
-const isSingle=t=>t.rules==='X8' || t.rules==='F10' || t.rules==='S10' || t.rules==='F9' || t.rules==='S9' || t.rules===rulesFor(t.market) ||
+const isSingle=t=>t.rules==='X8' || t.rules==='S11' || t.rules==='F11' || t.rules==='F10' || t.rules==='S10' || t.rules==='F9' || t.rules==='S9' || t.rules===rulesFor(t.market) ||
  t.rules===(t.market==='spot'?'S7':'F7') || t.rules===(t.market==='spot'?'S6':'F6');
 const minute=60000;
 const holdingTime=t=>(t.rules==='X8'?48:4)*3600000;
@@ -45,7 +45,7 @@ function reason(s,scan,breadth=breadthOf(scan.tickers,s.tradeType)){
  const d=direction(s),i=s.indicators, f=s.flow;
  if(s.focus===true){
   if(!focusPair(s))return 'unsupported';
-  if(s.version11)return null;
+  if(s.version12)return null;
   const minimum=s.baseAsset==='PAXG'?1000000:10000000;
   if(!Number.isFinite(s.usdVolume24h)||s.usdVolume24h<minimum||
       !(i?.atr>0&&i.atr/s.entryPrice<=.025)||!(Number.isFinite(i.volumeRatio)&&i.volumeRatio>=.5))return 'liquidity';
@@ -71,7 +71,7 @@ function enter(p,s,now,skip=()=>{},trial=false) {
  if(timing)return reject(timing);
  if(!supports(s.tradeType,s.quoteAsset)||!Number.isFinite(s.score)||!(s.score>=minGrade(s) && s.score<=1) ||
     !(issued>=end && issued<=now))return reject('invalid_signal');
- if(s.version11){
+ if(s.version12){
   if(!s.focus||!focusPair(s)||trial||s.primaryTf!=='5m'||s.strategyVersion!==rulesFor(s.tradeType)||
      !(s.side==='LONG'||(s.tradeType==='futures'&&s.side==='SHORT')))return reject('invalid_signal');
  }else{
@@ -84,13 +84,13 @@ function enter(p,s,now,skip=()=>{},trial=false) {
   const blocked=layerReason(s,now);
   if(blocked)return reject(blocked);
  }
- if(!s.version11&&sameWave(p,s))return reject('same_wave');
+ if(!s.version12&&sameWave(p,s))return reject('same_wave');
  if(pause(p,now))return reject('paused');
  if(p.active.length>=4)return reject('capacity');
  if(p.active.some(t=>t.base===s.baseAsset))return reject('risk');
- if(p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<(s.version11?900000:3600000)))return reject('cooldown');
+ if(p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<(s.version12?900000:3600000)))return reject('cooldown');
  // Merge repeated signals on the same instrument, including across cash and perpetuals.
- if(s.focus===true && !s.version11 && p.closed.some(t=>t.base===s.baseAsset && t.side===s.side &&
+ if(s.focus===true && !s.version12 && p.closed.some(t=>t.base===s.baseAsset && t.side===s.side &&
    now-t.start<86400000 && t.rules===rulesFor(t.market)))return reject('repeat_direction');
  const order=plan(s,s.currentPrice);
  if(!order)return reject('levels');
@@ -102,7 +102,7 @@ function enter(p,s,now,skip=()=>{},trial=false) {
  if(!liquid(s,now,size))return reject('depth_size');
  const prior=trial?{qualified:false,reason:'trial'}:evidence(p.closed,s.tradeType,s.side,now);
  // Relaxed decisions are always labelled experimental, irrespective of older wins.
- if(s.focus && (s.analysis.candles.status!=='pass'||s.analysis.fundamental.status!=='pass')){
+ if(s.focus && ((!s.version12&&s.analysis.candles?.status!=='pass')||s.analysis.fundamental.status!=='pass')){
   prior.qualified=false;prior.reason='incomplete';
  }
  const t={market:s.tradeType,symbol:s.symbol,base:s.baseAsset,side:s.side,score:Math.floor(s.score*100+1e-9),
@@ -189,12 +189,12 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
  for(const market of Object.keys(decisions)){
   for(const [symbol,d] of Object.entries(p.decisions?.[market]||{})){
    const age=now-(Date.parse(d.signalCandleAt)+1);
-   if(d.rules===version(market)&&age>=0&&age<(d.version11?300000:900000))decisions[market][symbol]=d;
+   if(d.rules===version(market)&&age>=0&&age<(d.version12?300000:900000))decisions[market][symbol]=d;
   }
  }
  function rejected(s,code){
   count(s.tradeType,code);
-  decisions[s.tradeType][s.symbol]={version11:s.version11,status:'rejected',reason:code,at:clock(),rules:version(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
+  decisions[s.tradeType][s.symbol]={version12:s.version12,status:'rejected',reason:code,at:clock(),rules:version(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
  }
  for(const t of [...p.active]){
   const rt=runtimes.find(r=>r.market===t.market);
@@ -236,10 +236,10 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
   if(!scan.dataHealth?.ok){skip('offline');continue;}
   refs[rt.market]=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
   const breadth=trialScreen||rt.focus?null:breadthOf(scan.tickers,rt.market);
-  if(!trialScreen)p.analysisStats[rt.market]=analysisStats(scan.active);
+  if(!trialScreen)p.analysisStats[rt.market]=analysisStats(scan.active,scan.schemaVersion===12&&scan.focus);
   const candidates=trialScreen?trialScreen(scan,rt.market,skip):scan.active;
   for(const s of candidates){
-   if(rt.focus===true && (!s.focus||!focusPair(s)||(scan.schemaVersion===11&&!s.version11))){skip('unsupported');continue;}
+   if(rt.focus===true && (!s.focus||!focusPair(s)||(scan.schemaVersion===12&&!s.version12))){skip('unsupported');continue;}
    if(s.tradeType!==rt.market){skip('invalid_signal');continue;}
    const previous=decisions[rt.market][s.symbol];
    if(previous?.rules===version(rt.market)&&previous.signalCandleAt===s.signalCandleAt&&
@@ -264,11 +264,11 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
   if(p.active.length>=4){skip('capacity');continue;}
   if(pause(p,now)){skip('paused');continue;}
   const key=s.tradeType+':'+s.symbol;
-  if(!s.version11&&s.tradeType==='futures'){
+  if(!s.version12&&s.tradeType==='futures'){
    s.oi=await (deps.risingInterest||risingInterest)(s.symbol);
    if(!s.focus&&!s.oi){skip('oi');continue;}
   }
-  if(!s.version11){
+  if(!s.version12){
    s.confirmation=await check(s);
    if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
    if(sameWave(p,s)){skip('same_wave');continue;}
@@ -293,7 +293,7 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
  p.marketFeeds={};
  if(!trialScreen)await Promise.all(runtimes.map(async ({market})=>{
   const btc=refs[market];
-  if(btc?.version11){
+  if(btc?.version12){
    const q=await getDepth(btc);
    p.depthHealth[market]={symbol:btc.symbol,ok:!!q?.ok,at:q?.at,error:q?.error};
    p.marketFeeds[market]=[!!q?.ok];

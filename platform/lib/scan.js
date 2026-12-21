@@ -12,7 +12,7 @@ const { validateCandles } = require("./candleValidation");
 const { fourHourFeatures } = require("./trial");
 const { analyzeLayers } = require("./analysis");
 const { loadFundamentals, fundamentals } = require("./fundamentals");
-const CACHE_SCHEMA_VERSION = 11;
+const CACHE_SCHEMA_VERSION = 12;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -123,7 +123,7 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
         ...signal,
         focus,
         trades24h: c.trades24h,
-        ...(focus ? {version11: true} : {
+        ...(focus ? {version12: true} : {
           candlesByTf,
           indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
         }),
@@ -209,8 +209,8 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
     fundingError,
     ...(focus && {unavailableSymbols: FOCUS_SYMBOLS.filter(symbol => !opportunities.some(o => o.symbol === symbol))}),
     note: focus ? {
-      ar: "نراقب BTCUSDT وPAXGUSDT عند إغلاق شمعة الخمس دقائق، مع بيانات الشموع المغلقة على إطاري 15 دقيقة وأربع ساعات.",
-      en: "BTCUSDT and PAXGUSDT use closed 5m, 15m and 4h candles. The scan rolls over every 5 minutes.",
+      ar: "نراقب BTCUSDT وPAXGUSDT كل 5 دقائق بمؤشرات فنية لأطر 5 دقائق و15 دقيقة و4 ساعات مع التحليل الأساسي.",
+      en: "BTCUSDT and PAXGUSDT use 5m, 15m and 4h technical indicators and fundamentals. The scan rolls over every 5 minutes.",
     } : {
       ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول في سوق ${market}). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
       en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING ${market} pairs). Stable/stable pairs are excluded before analysis.`,

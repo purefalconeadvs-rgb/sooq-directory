@@ -18,9 +18,6 @@ function frames(end=cutoff,d=1){
     low:close-.05,high:close+.05,volume:1};
   });
  }
- const pivot=series['5m'].at(-2);
- if(d>0){pivot.low=99;pivot.high=99.98;}
- else{pivot.high=101;pivot.low=100.02;}
  return series;
 }
 function snapshot(market='spot',d=1,end=cutoff,base='BTC'){
@@ -28,8 +25,8 @@ function snapshot(market='spot',d=1,end=cutoff,base='BTC'){
  const value=evaluate(frames(end,d),null,market);
  const s={...instrument(value,base+'USDT',market),baseAsset:base,quoteAsset:'USDT',
   issuedAt:new Date(time).toISOString(),currentPriceAt:new Date(time).toISOString()};
- assert.equal(value.analysis.candles.trigger,true);
- const scan={schemaVersion:11,focus:true,market,opportunities:[s],active:[s],dataHealth:{ok:true}};
+ assert.equal(value.analysis.candles,undefined);
+ const scan={schemaVersion:12,focus:true,market,opportunities:[s],active:[s],dataHealth:{ok:true}};
  const rt={focus:true,market,getFreshCache:async()=>scan,fetch1m:async(symbol,start)=>{
   assert.equal(symbol,s.symbol);assert.equal(start,end);
   return [{openTime:end,closeTime:end+59999,low:99.99,open:100,close:100,high:100.01}];
@@ -43,13 +40,16 @@ function snapshot(market='spot',d=1,end=cutoff,base='BTC'){
  const wallet=metrics();
  return {s,rt,time,deps,scan,wallet,run:()=>cycle(wallet,[rt],time,deps)};
 }
-test('V11 uses only three completed frames; the current close cannot create its own pivot',()=>{
+test('V12 uses only three completed frames; ignores candlestick bodies and higher frequency noise',()=>{
  const rows=frames();
  const signal=evaluate(rows,null,'futures');
  assert.deepEqual(signal.timeframesAnalyzed,['4h','15m','5m']);
  assert.equal(signal.score,Object.values(signal.analysis.points).reduce((a,b)=>a+b,0)/100);
  assert.equal(signal.analysis.points.fundamental,0);
- assert.equal(signal.analysis.candles.trigger,true);
+ assert.equal(signal.analysis.candles,undefined);
+ assert.equal(signal.indicators.patterns,undefined);
+ assert.equal(signal.analysis.points.pattern,undefined);
+ assert.equal(signal.analysis.points.trend5m,5);
  assert.deepEqual(evaluate({...rows,'1h':[{close:0}]},null,'futures'),signal);
  for(const key of Object.keys(rows)){
   const changed=structuredClone(rows);
@@ -59,14 +59,44 @@ test('V11 uses only three completed frames; the current close cannot create its 
   missing[key].splice(-2,1);
   assert.equal(evaluate(missing,null,'spot'),null);
  }
- rows['5m'].at(-2).low=99.9;
- rows['5m'].at(-1).low=98;
- assert.equal(evaluate(rows,null,'spot').analysis.candles.trigger,false);
  assert.equal(evaluate(frames(cutoff,-1),null,'spot').side,'AVOID');
- rows['5m'].at(-1).open=100;
- assert.equal(evaluate(rows,null,'spot').side,'WAIT');
+ for(const d of [1,-1]){
+  const data=frames(cutoff,d);
+  const original=evaluate(data,null,'futures');
+  for(const tf of Object.keys(data)){
+   const last=data[tf].at(-1);
+   last.open=last.close;
+   assert.deepEqual(evaluate(data,null,'futures'),original);
+   last.open=last.close+d*.04;
+   assert.deepEqual(evaluate(data,null,'futures'),original);
+  }
+  // The previous bar need not be a pivot and the price need not break it.
+  data['5m'].at(-2).low=90;
+  data['5m'].at(-2).high=110;
+  assert.deepEqual(evaluate(data,null,'futures'),original);
+ }
+ for(const bars of Object.values(rows))for(const b of bars)
+  Object.assign(b,{open:100,close:100,low:99,high:101});
+ const flat=evaluate(rows,{status:'pass'},'spot');
+ assert.equal(flat.side,'WAIT');assert.equal(flat.score,0);
 });
-test('V11 enters on :05 and :10 with one actual book, one target and no third-party confirmation',async()=>{
+test('V12 verifies and displays eligible paper fills with two layers and no candlestick dependency',async()=>{
+ const {s,scan,time,run,wallet}=snapshot();
+ s.analysis.fundamental={kind:'network',status:'pass',asOf:new Date(Math.floor(time/86400000)*86400000-172800000).toISOString()};
+ s.analysis.status='pass';
+ wallet.closed=Array.from({length:30},(_,i)=>({rules:'S12',side:'LONG',market:'spot',base:'BTC',
+  exit:time-86400000+i,fees:.1,size:100,price:100,exitPrice:101,net:.8}));
+ await run();
+ assert.equal(wallet.active.length,1);
+ assert.deepEqual(wallet.analysisStats.spot,{total:1,technical:1,fundamental:1,complete:1,missing:0,aligned:1});
+ const view=screened(scan,report(wallet,'spot'),time);
+ assert.equal(qualifiedSignals(view,time).active.length,1);
+ const other=snapshot('futures',-1);
+ other.s.analysis.candles={status:'conflict',trigger:false};
+ await other.run();
+ assert.equal(other.wallet.active.length,1);
+});
+test('V12 enters on :05 and :10 with one actual book, one target and no third-party confirmation',async()=>{
  assert.equal(MIN_SCORE,.60);
  for(const [market,d,end] of [['spot',1,cutoff],['futures',-1,cutoff+300000]]){
   const {s,wallet,scan,time,run}=snapshot(market,d,end);
@@ -86,17 +116,19 @@ test('V11 enters on :05 and :10 with one actual book, one target and no third-pa
   assert.equal(screened(scan,report(wallet,market),end+300000).active[0].selection.reason,'stale');
   await run();
   assert.equal(wallet.active.length,1);
-  t.rules=market==='spot'?'S10':'F10';
-  advance(wallet,t,{openTime:end,closeTime:end+59999,open:100,close:100,high:d>0?110:100,low:d<0?90:100});
-  assert.equal(t.left,0);assert.equal(t.why,'target');
+  for(const version of [10,11,12]){
+  const prior=structuredClone(t);
+  prior.rules=(market==='spot'?'S':'F')+version;
+  advance(structuredClone(wallet),prior,{openTime:end,closeTime:end+59999,open:100,close:100,high:d>0?110:100,low:d<0?90:100});
+  assert.equal(prior.left,0);assert.equal(prior.why,'target');
+  }
  }
 });
-test('V11 rejects a stale price, missed swing, invalid fundamental, missing liquidity or weak score',async()=>{
+test('V12 rejects a stale price, invalid fundamental, missing liquidity or weak score',async()=>{
  for(const [key,edit] of [
   ['fundamental',s=>s.analysis.fundamental={status:'conflict',kind:'network'}],
   ['fundamental_missing',s=>s.analysis.fundamental={status:'unavailable',reason:'mismatch'}],
-  ['trigger',s=>s.analysis.candles.trigger=false],
-  ['candles',s=>s.analysis.candles.status='conflict'],
+  ['technical',s=>s.analysis.technical.status='conflict'],
   ['score',s=>s.score=.599],
   ['stale',s=>s.currentPriceAt=new Date(cutoff-360000).toISOString()],
   ['depth_size',(s,deps)=>{const get=deps.depth;deps.depth=async row=>{
@@ -110,10 +142,10 @@ test('V11 rejects a stale price, missed swing, invalid fundamental, missing liqu
  s.analysis.fundamental={kind:'supply',asOf:new Date(time).toISOString(),status:'pass'};
  assert.equal(layerReason(s,time),'fundamental_missing');
 });
-test('V11 keeps a 15m cooldown per asset and no 24h direction ban or market-wide lock',async()=>{
+test('V12 keeps a 15m cooldown per asset and no 24h direction ban or market-wide lock',async()=>{
  for(const delay of [899999,900000]){
   const {wallet,run,time}=snapshot();
-  wallet.closed.push({market:'spot',symbol:'BTCUSDT',base:'BTC',exit:time-delay,start:time-delay-60000,side:'LONG',net:1,rules:'S11'});
+  wallet.closed.push({market:'spot',symbol:'BTCUSDT',base:'BTC',exit:time-delay,start:time-delay-60000,side:'LONG',net:1,rules:'S12'});
   await run();assert.equal(wallet.active.length,delay===900000?1:0);
  }
  const {rt,wallet,deps,time}=snapshot();
