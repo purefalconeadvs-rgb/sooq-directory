@@ -11,8 +11,8 @@ const { validateCandles } = require("./candleValidation");
 
 const { fourHourFeatures } = require("./trial");
 const { analyzeLayers } = require("./analysis");
-const { loadFundamentals } = require("./fundamentals");
-const CACHE_SCHEMA_VERSION = 9;
+const { loadFundamentals, fundamentals } = require("./fundamentals");
+const CACHE_SCHEMA_VERSION = 11;
 const EXCHANGE_INFO_TTL_MS = 6 * 60 * 60 * 1000;
 const SCAN_TIME_BUDGET_MS = 12_000;
 const KLINE_CONCURRENCY = 10;
@@ -77,7 +77,7 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
     try { for (const row of await provider.premiumIndex(symbols)) premiums.set(row.symbol, row); }
     catch (err) { fundingError = String(err.message || err); }
   }
-  const tfs = ["15m", "1h", "4h"];
+  const tfs = focus ? ["5m", "15m", "4h"] : ["15m", "1h", "4h"];
   const deadline = started + (options.timeBudgetMs || SCAN_TIME_BUDGET_MS);
   let skippedForTime = 0;
   let analysisFailed = 0;
@@ -88,43 +88,57 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
       return null;
     }
     try {
-      const candlesByTf = {};
-      await Promise.all(tfs.map(async (tf) => (candlesByTf[tf] = validateCandles(await provider.klines(c.symbol, tf, 80), tf, started))));
+      const candlesByTf = Object.fromEntries(await Promise.all(tfs.map(async tf => {
+        const rows = await provider.klines(c.symbol, tf, 80);
+        return [tf, validateCandles(rows, tf, started)];
+      })));
       const fetchedAt = new Date(Date.now()).toISOString();
-      const last15 = candlesByTf["15m"]?.[candlesByTf["15m"].length - 1];
+      const primary = candlesByTf[tfs[0]];
+      const last = primary.at(-1);
+      const last15 = candlesByTf["15m"].at(-1);
       const premium = premiums.get(c.symbol);
       const rate = premium?.lastFundingRate;
       const fundingValid = (typeof rate === "number" || (typeof rate === "string" && rate.trim() !== "")) &&
         Number.isFinite(Number(rate)) && Math.abs(started - Number(premium.time)) < 600000;
-      const signal = analyzeSymbol({
-        symbol: c.symbol,
-        candlesByTf,
-        meta: {
-          focus,
-          change24h: c.change24h,
-          volume24h: c.quoteVolume,
-          tradeType: market,
-          fundingRate: fundingValid ? Number(premium.lastFundingRate) : null,
-          dataUpdatedAt: fetchedAt,
-        },
-      });
+      const meta = {
+        focus,
+        change24h: c.change24h,
+        volume24h: c.quoteVolume,
+        tradeType: market,
+        fundingRate: fundingValid ? Number(premium.lastFundingRate) : null,
+        dataUpdatedAt: fetchedAt,
+      };
+      let signal;
+      if (focus) {
+        const { evaluate, instrument } = require("./strategy11");
+        const feeds = await inputs;
+        const fundamental = side => fundamentals(c.baseAsset, side, last.close, started, feeds);
+        const evaluation = evaluate(candlesByTf, fundamental, market);
+        signal = instrument(evaluation, c.symbol, market, meta);
+      } else {
+        signal = analyzeSymbol({ symbol: c.symbol, candlesByTf, meta });
+      }
       if (!signal) return null;
       return {
         ...signal,
         focus,
         trades24h: c.trades24h,
-        candlesByTf,
-        indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
-        flow: last15 && last15.volume>0 && Number.isFinite(last15.takerBuy) && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
-          open:last15.open,close:last15.close,high:last15.high,previous:candlesByTf["15m"].at(-2).close,
-          pressure:2*last15.takerBuy/last15.volume-1,
-          high48:Math.max(...candlesByTf["15m"].slice(-49,-1).map(b=>b.high)),
-          floor:Math.min(...candlesByTf["15m"].slice(-22,-2).map(b=>b.low))
+        ...(focus ? {version11: true} : {
+          candlesByTf,
+          indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
+        }),
+        // Observations follow the signal clock. Missing taker volume does not
+        // reject or re-grade a focused strategy decision.
+        flow: last.volume>0 && Number.isFinite(last.takerBuy) && last.takerBuy>=0 && last.takerBuy<=last.volume ? {
+          open:last.open,close:last.close,high:last.high,previous:primary.at(-2).close,
+          pressure:2*last.takerBuy/last.volume-1,
+          high48:Math.max(...primary.slice(-49,-1).map(b=>b.high)),
+          floor:Math.min(...primary.slice(-22,-2).map(b=>b.low))
         }:null,
         currentPrice: c.lastPrice,
         currentPriceAt: c.tickerCloseTime ? new Date(Number(c.tickerCloseTime)).toISOString() : null,
-        signalPrice: signal.entryPrice,
-        signalCandleAt: last15 ? new Date(last15.closeTime).toISOString() : null,
+        signalPrice: focus ? signal.signalPrice : signal.entryPrice,
+        signalCandleAt: new Date(last.closeTime).toISOString(),
         product: market === "futures" ? "USD-M perpetual" : "cash spot",
         funding: market === "futures" ? {available: !!fundingValid, lastFundingRate: fundingValid ? Number(premium.lastFundingRate) : null, observedAt: fundingValid ? new Date(Number(premium.time)).toISOString() : null, nextFundingTime: fundingValid && Number(premium.nextFundingTime)>0 ? new Date(Number(premium.nextFundingTime)).toISOString() : null, source: "fapi.binance.com/fapi/v1/premiumIndex", note: "Latest reported funding rate; future settlement is not guaranteed. Settled funding is included in the current simulation."} : null,
         // analyze.js derives `name` by stripping "USDT"; use the exchange's own baseAsset instead.
@@ -134,9 +148,14 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
         usdVolume24h: c.usdVolume24h,
         marketDataAt: {
           klinesFetchedAt: fetchedAt,
-          last15mOpenTime: last15 ? new Date(last15.openTime).toISOString() : null,
-          last15mCloseTime: last15 ? new Date(last15.closeTime).toISOString() : null,
-          last15mIsClosed: last15 ? last15.closeTime < Date.parse(fetchedAt) : null,
+          ...(focus && {
+            last5mOpenTime: new Date(last.openTime).toISOString(),
+            last5mCloseTime: new Date(last.closeTime).toISOString(),
+            last5mIsClosed: last.closeTime < started,
+          }),
+          last15mOpenTime: new Date(last15.openTime).toISOString(),
+          last15mCloseTime: new Date(last15.closeTime).toISOString(),
+          last15mIsClosed: last15.closeTime < started,
           ticker24hFetchedAt: new Date(tickersFetchedAt).toISOString(),
         },
       };
@@ -146,10 +165,10 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
       return null;
     }
   });
-  // No price worker waits on the auxiliary feeds, even if one times out.
+  // Legacy scans enrich their signals here. Focused scans have already been evaluated.
   const feeds = await inputs;
   const opportunities = results.filter(Boolean).filter((o) => !isExcludedRow(o))
-    .map(({candlesByTf,...signal}) => ({
+    .map(({candlesByTf,...signal}) => focus ? signal : ({
       ...signal, analysis: analyzeLayers(signal, candlesByTf, signal.baseAsset, started, feeds),
     }));
 
@@ -190,8 +209,8 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
     fundingError,
     ...(focus && {unavailableSymbols: FOCUS_SYMBOLS.filter(symbol => !opportunities.some(o => o.symbol === symbol))}),
     note: focus ? {
-      ar: "تقتصر المتابعة على BTCUSDT وPAXGUSDT. تُفحص سيولة التنفيذ عند اختيار الصفقات.",
-      en: "Only BTCUSDT and PAXGUSDT are monitored. Entry liquidity is checked independently.",
+      ar: "نراقب BTCUSDT وPAXGUSDT عند إغلاق شمعة الخمس دقائق، مع بيانات الشموع المغلقة على إطاري 15 دقيقة وأربع ساعات.",
+      en: "BTCUSDT and PAXGUSDT use closed 5m, 15m and 4h candles. The scan rolls over every 5 minutes.",
     } : {
       ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول في سوق ${market}). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
       en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING ${market} pairs). Stable/stable pairs are excluded before analysis.`,

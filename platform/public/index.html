@@ -80,13 +80,14 @@
           </div>
           <div class="scope-strip">
             <span class="paper-tag" data-i18n="paperTag">محاكاة فقط</span>
-            <p id="market-description"></p>
+            <p id="market-description"></p><span class="timeframes" dir="ltr">4h · 15m · 5m</span>
           </div>
           <p id="market-unavailable" class="notice" role="status" hidden></p>
           <section class="panel active" data-panel-view="dashboard">
+            <div id="paper-fills" aria-live="polite" hidden></div>
             <section class="opportunities-section">
               <div class="section-heading">
-                <div><h2 data-i18n="decisionTitle">قرارات المحاكاة</h2>
+                <div><h2 data-i18n="decisionTitle">فحص آخر شمعة</h2>
                   <div class="overview-status"><span id="status-indicator" class="status-dot"></span><span id="status-text" data-i18n="connecting">جارٍ الاتصال</span><span id="coverage-line"></span></div>
                 </div>
                 <div class="view-switch" role="group" aria-label="Display mode"><button type="button" id="view-cards" class="chip active" data-i18n="viewCards">بطاقات</button><button type="button" id="view-table" class="chip" data-i18n="viewTable">جدول</button></div>
@@ -128,18 +129,17 @@
               <h2 data-i18n="radarTitle">رادار السوق الذكي</h2>
               <p id="radar-bias" class="muted"></p>
             </div>
-            <div id="heatmap" class="heatmap"></div>
             <div class="split">
               <article class="block">
                 <h3 data-i18n="radarTop">أقوى الفرص</h3>
                 <div id="radar-top"></div>
               </article>
               <article class="block">
-                <h3 data-i18n="radarVol">حجم غير معتاد</h3>
+                <h3 data-i18n="radarVol">اتجاه 4 ساعات و15 دقيقة</h3>
                 <div id="radar-vol"></div>
               </article>
               <article class="block">
-                <h3 data-i18n="radarMovers">الأكثر حركة</h3>
+                <h3 data-i18n="radarMovers">اتجاه 5 دقائق</h3>
                 <div id="radar-movers"></div>
               </article>
             </div>
@@ -153,8 +153,9 @@
                   <tr>
                     <th data-i18n="colSymbol">الأصل</th>
                     <th data-i18n="colPrice">السعر</th>
-                    <th>24h</th>
-                    <th data-i18n="colVol">الحجم</th>
+                    <th dir="ltr">4h</th>
+                    <th dir="ltr">15m</th>
+                    <th dir="ltr">5m</th>
                   </tr>
                 </thead>
                 <tbody id="markets-body"></tbody>

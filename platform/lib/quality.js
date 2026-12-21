@@ -43,8 +43,8 @@ function comparison(closed){
  return {...totals(rows),kept,removed,unknown:rows.length-kept.n-removed.n};
 }
 
-function delayReason(end,now){
- if(!Number.isSafeInteger(end)||end%900000!==0||now<end)return 'unsynced';
+function delayReason(end,now,s){
+ if(!Number.isSafeInteger(end)||end%(s?.version11?300000:900000)!==0||now<end)return 'unsynced';
  return now-end>=entryWindow?'late':null;
 }
 
@@ -52,7 +52,7 @@ function delayReason(end,now){
 // Never add a developing bar to the features that score the setup.
 function pathReason(s,rows,now){
  const end=Date.parse(s.signalCandleAt)+1;
- const invalid=delayReason(end,now);
+ const invalid=delayReason(end,now,s);
  if(invalid)return invalid;
  if(!Array.isArray(rows)||rows.length!==1+Math.floor((now-end)/60000))return 'history_missing';
  const original=plan(s,s.entryPrice),current=plan(s,s.currentPrice);

@@ -6,8 +6,8 @@ const fee = 0.001, slip = 0.0005;
 const spotWeights = Object.freeze([.4,.3,.3]);
 const futureWeights = Object.freeze([.5,.25,.25]);
 const weights = rules => rules === 'F4' || rules === 'F5' ? futureWeights : spotWeights;
-const rulesFor = market => market === 'futures' ? 'F10' : 'S10';
-const minGrade = s => s.focus === true ? .70 : .80;
+const rulesFor = market => market === 'futures' ? 'F11' : 'S11';
+const minGrade = s => s.version11 === true ? .60 : s.focus === true ? .70 : .80;
 const maxDistance = s => s.focus === true ? 3.25 : 2;
 
 // Solve the complete round trip for a *net* payoff before any funding.
@@ -44,8 +44,9 @@ function sameWave(p,s) {
 function liquid(s,now,size) {
   const x = s.depth;
   if (!x?.ok || x.market!==s.tradeType || x.quoteAsset!==s.quoteAsset ||
-      !(now>=x.at && now-x.at<=5000) || !Array.isArray(x.books) || (x.books.length!==3 && !(s.focus===true && x.books.length===2))) return false;
-  if (s.focus === true) {
+      !(now>=x.at && now-x.at<=5000) || !Array.isArray(x.books)) return false;
+  if (s.version11 ? x.books.length!==1 : x.books.length!==3 && !(s.focus===true && x.books.length===2)) return false;
+  if (s.focus === true && !s.version11) {
     const sites = s.confirmation?.venues;
     if (!Array.isArray(sites) || !Array.isArray(x.venues) ||
         x.venues.length!==x.books.length-1 || new Set(x.venues).size!==x.venues.length ||

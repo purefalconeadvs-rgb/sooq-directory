@@ -3,17 +3,16 @@
 // Independent, paper-only EUR/USD book. Bid and ask are indicative broker
 // quotes. Closed OHLC is mid-price, so exits include an estimated half spread.
 const {fetchForex,forexMinuteHistory,weekend}=require('./forex');
-const {assessTechnicals}=require('./technicals');
-const {ema,sma,rsi,atr,macd,bollinger,volumeRatio}=require('./indicators');
-const {maxRiskUsd,targetR,minGrade}=require('./entryPlan');
+const {evaluate,MIN_SCORE}=require('./strategy11');
+const {maxRiskUsd,targetR}=require('./entryPlan');
 const {pause}=require('./v3');
 const {dubaiDay}=require('./paperTracker');
 
-const minute=60000, quarter=15*minute, pip=.0001;
+const minute=60000, five=5*minute, quarter=15*minute, pip=.0001;
+const version='FX11';
 const iso=t=>new Date(t).toISOString();
 const missing=()=>({kind:'calendar',status:'unavailable',reason:'unavailable',asOf:null,eventAt:null});
 const initial=()=>({cash:1000,active:[],closed:[],days:{},last:0,decision:null});
-const grade=minGrade({focus:true});
 
 async function calendar(at,load=async url=>{
  const r=await fetch(url,{signal:AbortSignal.timeout(4000)});
@@ -34,47 +33,31 @@ async function calendar(at,load=async url=>{
  }catch{return missing();}
 }
 
-// No central transaction volume in this feed. Quote activity contributes
-// only five points. Keep the 15m bias and higher-timeframe check independent.
+// The shared evaluator scores the last closed 5m bar with completed 15m
+// and 4h context. M1 history is used only for settling open positions.
 function analyzeFx(candles,fundamental,at){
- const bars=candles['15m'],last=bars.at(-1),prices=bars.map(b=>b.close);
- const fast=ema(prices,9).at(-1),slow=ema(prices,21).at(-1),mean=sma(prices,50).at(-1);
- const strength=rsi(prices).at(-1),momentum=macd(prices),range=atr(bars).at(-1);
- const band=bollinger(prices),activity=volumeRatio(bars.map(b=>b.volume));
- const d=fast>slow?1:-1,bias=d===1?'LONG':'SHORT';
- const {technical,candles:patterns}=assessTechnicals(candles,bias,{focus:true,forex:true});
- const points=[
-  [20,d*(fast-slow)>0],[10,d*(last.close-mean)>0],
-  [15,d*(strength-50)>2 && d*(strength-50)<=20],
-  [15,d*momentum.hist.at(-1)>0 && d*momentum.line.at(-1)>0],
-  [5,d*(last.close-band.mid.at(-1))>0 && last.close<band.upper.at(-1)&&last.close>band.lower.at(-1)],
-  [10,d*(last.close-last.open)>0],[5,activity>=1],[10,technical.trend1h===bias],
-  [5,technical.trend4h===bias],[5,patterns.status==='pass']
- ];
- const score=points.reduce((n,[w,yes])=>n+(yes?w:0),0)/100;
- const side=score>=.62?bias:'WAIT';
- const status=[technical.status,patterns.status,fundamental.status];
- return {symbol:'EURUSD',side,score,scoreIsCalibratedProbability:false,focus:true,issuedAt:iso(at),
-  signalCandleAt:iso(last.closeTime),signalPrice:last.close,indicators:{atr:range,rsi:strength},
-  analysis:{technical,candles:patterns,fundamental,end:last.closeTime+1,side:bias,
-   status:['conflict','unavailable','neutral'].find(k=>status.includes(k))||'pass'}};
+ const signal=evaluate(candles,fundamental,'forex');
+ if(!signal?.analysis)return null;
+ return {...signal,symbol:'EURUSD',strategyVersion:version,scoreIsCalibratedProbability:false,
+   focus:true,issuedAt:iso(at)};
 }
 
 function entryReason(p,s,q,at){
  const {technical,candles,fundamental,end}=s.analysis;
- const d=s.side==='LONG'?1:-1;
- if(!q.ok||!Number.isSafeInteger(q.asOf)||!(Number.isFinite(q.price)&&q.price>0)||at-q.asOf>=120000||q.asOf<end||q.asOf>at+1000||weekend(at))return 'delayed';
+ if(!q.ok||q.closed||q.delayed||!Number.isSafeInteger(q.asOf)||!(Number.isFinite(q.price)&&q.price>0)||
+    at-q.asOf>=120000||q.asOf<end||q.asOf>at+1000||weekend(at))return 'delayed';
  if(p.active.length)return 'open';
- if(at<end||at-end>=120000)return 'late';
- if(!Number.isFinite(s.score)||s.score<grade||s.score>1||!['LONG','SHORT'].includes(s.side))return 'score';
+ if(!Number.isSafeInteger(end)||end%five!==0||Date.parse(s.signalCandleAt)+1!==end||
+    q.candles?.['5m']?.at(-1)?.closeTime!==end-1||at<end||at-end>=120000)return 'late';
+ if(!Number.isFinite(s.score)||s.score<MIN_SCORE||s.score>1||!['LONG','SHORT'].includes(s.side))return 'score';
  if(technical.status!=='pass')return 'technical';
  if(!['neutral','pass'].includes(candles.status))return 'candles';
  if(fundamental.status==='conflict')return 'fundamental';
  if(!(Number.isFinite(q.ask)&&Number.isFinite(q.bid)&&q.ask>=q.bid&&q.bid>0&&q.ask-q.bid<=3*pip+1e-10))return 'spread';
- if(!(s.indicators.atr>0)||Math.abs(q.price-s.signalPrice)>.5*s.indicators.atr)return 'gap';
- if(!(d*(s.signalPrice-q.candles['15m'].at(-1).open)>0))return 'flow';
+ if(![s.indicators.atr,s.signalPrice].every(x=>Number.isFinite(x)&&x>0)||
+    Math.abs(q.price-s.signalPrice)>.5*s.indicators.atr)return 'gap';
  if(pause(p,at)||p.cash<=1)return 'risk';
- if(p.closed.length && at-p.closed.at(-1).exit<3600000)return 'cooldown';
+ if(p.closed.length && at-p.closed.at(-1).exit<quarter)return 'cooldown';
  return null;
 }
 function openTrade(p,s,q,at){
@@ -83,7 +66,7 @@ function openTrade(p,s,q,at){
  const size=Math.min(1000,p.cash*10,maxRiskUsd*price/distance);
  const stop=price-d*distance,target=price+d*distance*targetR;
  if(![stop,price,target,size].every(x=>Number.isFinite(x)&&x>0))return false;
- p.active.push({market:'forex',rules:'FX10',symbol:'EURUSD',base:'EUR',side:s.side,price,
+ p.active.push({market:'forex',rules:version,symbol:'EURUSD',base:'EUR',side:s.side,price,
   size,stop,initialStop:stop,targets:[target],plannedLoss:size*distance/price,netR:targetR,leverage:10,
   analysis:structuredClone(s.analysis),score:Math.round(s.score*100),issuedAt:s.issuedAt,
   signalCandleAt:s.signalCandleAt,start:at,spread:q.ask-q.bid,mark:d>0?q.bid:q.ask,
@@ -149,11 +132,11 @@ async function update(p,at=Date.now(),deps={}){
   await settle(working,q,now,deps.history||forexMinuteHistory);
   Object.assign(p,working);
  }catch{reason='history_missing';}
- let signal=null;
- if(q.ok){
-  signal=analyzeFx(q.candles,macro,now);
+ let signal=q.ok?analyzeFx(q.candles,macro,now):null;
+ if(q.ok&&!signal&&reason==='ok')reason='history_missing';
+ if(signal){
   const end=signal.analysis.end;
-  if(p.decision?.end===end){
+  if(p.decision?.rules===version&&p.decision.end===end){
    signal=p.decision.signal;
    if(signal.selection?.status==='entered'&&!p.active.length && p.closed.at(-1)?.signalCandleAt===signal.signalCandleAt)
     signal.selection={status:'closed',at:p.closed.at(-1).exit};
@@ -161,7 +144,7 @@ async function update(p,at=Date.now(),deps={}){
    let blocked=reason==='ok'?entryReason(p,signal,q,now):reason;
    if(!blocked&&!openTrade(p,signal,q,now))blocked='levels';
    signal.selection={status:blocked?'rejected':'entered',reason:blocked,at:now};
-   p.decision={end,signal};
+   p.decision={rules:version,end,signal};
   }
  }
  p.last=now;
@@ -176,9 +159,15 @@ function view(p,now=Date.now()){
  const overdue=!p.last||now-p.last>6*minute||p.last>now+1000;
  const open=p.active,closed=p.closed;
  const equity=p.cash+open.reduce((v,t)=>v+(t.side==='LONG'?1:-1)*t.size*(t.mark/t.price-1),0);
- return {...snap,...(shut&&snap.ok?{ok:false,closed:true,reason:'closed',signal:null}:overdue&&snap.ok?{ok:false,reason:'delayed',delayed:true,signal:null}:{}),
+ const byRules=[version,'FX10'].map(rules=>{
+  const rows=closed.filter(t=>t.rules===rules);
+  return {rules,count:rows.length,wins:rows.filter(t=>t.net>0).length,
+    net:rows.reduce((n,t)=>n+t.net,0),open:open.filter(t=>t.rules===rules).length};
+ });
+ return {...snap,signal:snap.signal?.strategyVersion===version?snap.signal:null,
+  ...(shut&&snap.ok?{ok:false,closed:true,reason:'closed',signal:null}:overdue&&snap.ok?{ok:false,reason:'delayed',delayed:true,signal:null}:{}),
   paperOnly:true,market:'forex',symbol:'EURUSD',connected:!overdue&&(snap.ok||snap.closed),
-  available:!shut&&!overdue&&snap.ok,last:p.last,journal:{current:'FX10',cash:p.cash,equity,open,
+  available:!shut&&!overdue&&snap.ok,last:p.last,journal:{current:version,byRules,cash:p.cash,equity,open,
    closed:closed.slice(-100).reverse(),count:closed.length,net:p.cash-1000}};
 }
 module.exports={initial,calendar,analyzeFx,entryReason,openTrade,settle,update,view};

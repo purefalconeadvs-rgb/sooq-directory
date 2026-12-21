@@ -35,7 +35,7 @@ test('Focused entries work at grade 70, without a second directional asset, with
   await run();
   assert.equal(p.active.length,1,JSON.stringify(p.skipped));
   const t=p.active[0];assert.equal(t.score,70);assert.equal(t.targets.length,1);
-  assert.equal(t.rules,m==='spot'?'S10':'F10');assert(t.plannedLoss<=5.00001);
+  assert.equal(t.rules,m==='spot'?'S11':'F11');assert(t.plannedLoss<=5.00001);
   assert.equal(t.leverage,m==='spot'?1:10);
   assert.equal(analysisStats([s]).total,1);
   const view=screened(scan,report(p,m),now);
@@ -62,7 +62,7 @@ test('Prevent other assets, conflicting candles or fundamentals, mismatched venu
 });
 test('Avoid duplicate directions across spot and futures until 24 hours from entry; preserve the opposite side',()=>{
  const {s,p}=scene();
- p.closed.push({market:'futures',base:'PAXG',side:'LONG',rules:'F10',start:now-5*3600000,exit:now-3*3600000,net:-1});
+ p.closed.push({market:'futures',base:'PAXG',side:'LONG',rules:'F11',start:now-5*3600000,exit:now-3*3600000,net:-1});
  const skipped=[];assert.equal(enter(p,s,now,k=>skipped.push(k)),false);
  assert.deepEqual(skipped,['repeat_direction']);
  const opposite=scene('futures','PAXG','SHORT').s;

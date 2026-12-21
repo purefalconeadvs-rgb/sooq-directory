@@ -5,10 +5,11 @@
 // https://biquote.io/docs/
 const symbol = 'EURUSD';
 const endpoint = 'https://biquote.io/api/' + symbol;
-const minute = 60000, quarter = 15*minute;
-const steps = {'1m':minute, '15m':quarter, '1h':60*minute, '4h':240*minute};
-const minimum = {'15m':80, '1h':40, '4h':30};
-const retained = {'1m':300, '15m':192, '1h':168, '4h':180};
+const minute = 60000;
+// M1 is strictly for settling existing positions, never a strategy input.
+const steps = {'1m':minute, '5m':5*minute, '15m':15*minute, '4h':240*minute};
+const minimum = {'5m':21, '15m':34, '4h':21};
+const retained = {'1m':300, '5m':288, '15m':192, '4h':180};
 const ny = new Intl.DateTimeFormat('en-US',{
   timeZone:'America/New_York',weekday:'short',hour:'2-digit',hourCycle:'h23',
 });
@@ -31,8 +32,19 @@ function sessionBar(open,step) {
 
 async function request(url) {
   const response = await fetch(url,{signal:AbortSignal.timeout(5500),headers:{Accept:'application/json'}});
-  if (!response.ok) throw Error('unavailable');
+  if (!response.ok) throw Object.assign(Error('unavailable'),{status:response.status});
   return response.json();
+}
+// Retry only the failed endpoint, once, for transport or gateway failures.
+// Never replay a 429 or schema error, and never fall back to cached candles.
+async function read(url,get) {
+  try { return await get(url); } catch (err) {
+    const retry = err?.status!=null ? [408,500,502,503,504].includes(err.status)
+      : err?.name==='TimeoutError' || (err instanceof TypeError && err.cause?.code);
+    if (!retry) throw err;
+    await new Promise(resolve=>setTimeout(resolve,300));
+    return get(url);
+  }
 }
 function barsUrl(tf,range={}) {
   return endpoint + '/ohlc?' + new URLSearchParams({interval:tf,limit:retained[tf]+1,...range});
@@ -73,7 +85,7 @@ function latest(payload,tf,at) {
 function state(reason) {
   return {ok:false,market:'forex',symbol,source:'forex',asOf:null,price:null,bid:null,ask:null,
     closed:reason==='closed',delayed:reason==='delayed',reason,volumeType:'ticks',
-    candles:{'15m':[],'1h':[],'4h':[]}};
+    candles:{'5m':[],'15m':[],'4h':[]}};
 }
 
 async function fetchForex(at=Date.now(),get=request) {
@@ -82,7 +94,7 @@ async function fetchForex(at=Date.now(),get=request) {
   const start = Date.now(), frames = Object.keys(minimum);
   let q, payloads;
   try {
-    [q,...payloads] = await Promise.all([get(endpoint),...frames.map(tf=>get(barsUrl(tf)))]);
+    [q,...payloads] = await Promise.all([read(endpoint,get),...frames.map(tf=>read(barsUrl(tf),get))]);
   } catch { return state('unavailable'); }
   if (q?.symbol!==symbol || q.exchange!=='FOREX') return state('invalid_quote');
   if (q.marketState==='closed') return state('closed');
@@ -95,8 +107,8 @@ async function fetchForex(at=Date.now(),get=request) {
         q.quoteAgeSeconds>=0 && q.quoteAgeSeconds<=120))) return state('delayed');
   if (weekend(received)) return state('closed');
   // An in-flight request spanning a close cannot provide a consistent cutoff.
-  const boundary = Math.floor(at/quarter)*quarter;
-  if (asOf<boundary || received>=boundary+quarter) return state('delayed');
+  const boundary = Math.floor(at/steps['5m'])*steps['5m'];
+  if (asOf<boundary || received>=boundary+steps['5m']) return state('delayed');
   const candles = {};
   try {
     for (const [i,tf] of frames.entries()) candles[tf] = latest(payloads[i],tf,at);
@@ -122,7 +134,7 @@ async function history(tf,start,end,get) {
   if (!times.length) return [];
   const url = barsUrl(tf,{from:new Date(begin).toISOString(),to:new Date(until-1).toISOString()});
   let payload;
-  try { payload = await get(url); } catch { throw Error('unavailable'); }
+  try { payload = await read(url,get); } catch { throw Error('unavailable'); }
   const bars = normalize(payload,tf,begin,until);
   return times.map(t=>{
     if (!bars.has(t)) throw Error('history_missing');

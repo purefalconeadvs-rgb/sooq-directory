@@ -24,6 +24,8 @@ function layerReason(signal,at){
   const f=a.fundamental;
   // A temporarily missing auxiliary metric is transparent, never a positive vote.
   if(!f || f.reason==='mismatch')return 'fundamental_missing';
+  if(signal.version11 && f.status==='pass' && f.kind!==(signal.baseAsset==='BTC'?'network':'supply'))return 'fundamental_missing';
+  if(signal.version11 && f.status!=='conflict' && a.candles.trigger!==true)return 'trigger';
   if(f.status==='unavailable')return null;
   if(f.status!=='pass')return 'fundamental';
  }else if(a.candles?.status!=='pass')return 'candles';

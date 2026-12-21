@@ -22,7 +22,7 @@ export async function readPerformance(ctx,market){
 export async function runLedgers(store,runtimes,now=Date.now()){
  const base=async()=>{
   const p=await store.get('journal')||sim.metrics();
-  if(p.assessmentVersion!==10){p.assessmentVersion=10;p.assessmentStartedAt=now;}
+  if(p.assessmentVersion!==11){p.assessmentVersion=11;p.assessmentStartedAt=now;}
   await sim.cycle(p,runtimes,now);
   await store.setJSON('journal',p);
   console.log('V3 saved',p.last,p.active.length,p.closed.length,JSON.stringify(p.skipped));
@@ -31,7 +31,7 @@ export async function runLedgers(store,runtimes,now=Date.now()){
   const p=await store.get(fxKey)||fx.initial();
   await fx.update(p,Date.now());
   await store.setJSON(fxKey,p);
-  console.log('FX saved',p.last,p.active.length,p.closed.length,p.snapshot?.reason,p.decision?.signal?.selection?.reason||'entered-or-no-signal');
+  console.log('FX saved',p.last,p.active.length,p.closed.length,p.snapshot?.reason,p.snapshot?.signal?.selection?.reason||p.snapshot?.signal?.selection?.status||'no-signal');
  };
  const [main,forex]=await Promise.allSettled([base(),currency()]);
  if(forex.status==='rejected')console.error('FX cycle failed',forex.reason?.name);

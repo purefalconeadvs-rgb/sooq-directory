@@ -118,7 +118,7 @@ test('timestamps preserve raw issue and fill across UAE midnight, old versions s
  p.closed=[{market:'futures',net:4},{market:'futures',net:-5,rules:'F4'},{market:'spot',net:12,rules:'S4'}];
  const r=report(JSON.parse(JSON.stringify(p)),'futures');
  assert.equal(r.open[0].issuedAt,s.issuedAt);assert.equal(r.open[0].start,end+1000);
- assert.equal(r.open[0].rules,'F10');assert.equal(r.closed[0].issuedAt,undefined);
+ assert.equal(r.open[0].rules,'F11');assert.equal(r.closed[0].issuedAt,undefined);
  assert.equal(r.byRules.length,3);
  assert.deepEqual(r.byRules.find(x=>x.rules==='F4'),{rules:'F4',count:1,wins:0,net:-5,open:0});
  assert.equal(r.byRules[0].open,1);assert.equal(r.net,-1);
@@ -134,11 +134,11 @@ test('cycle ranks tied signals by required move, checks real side of book and re
  const deps={clock:()=>now,confirm:async s=>s.confirmation,depth:async s=>({...s.depth,at:now})};
  await cycle(p,[rt],now,deps);
  assert.equal(p.active.length,1);assert.equal(p.active[0].symbol,'ETHUSDT');
- assert.equal(p.active[0].rules,'S10');assert.equal(p.skipped.same_wave,1);
+ assert.equal(p.active[0].rules,'S11');assert.equal(p.skipped.same_wave,1);
  assert.equal(p.depthHealth.spot.ok,true);
 });
 
-test('S10 exits the entire cash position at one level, with risk cap and fees',()=>{
+test('S11 exits the entire cash position at one level, with risk cap and fees',()=>{
  const s={...signal(),...evidence('spot','LONG',0),tradeType:'spot',stopPrice:98};
  const p=metrics();assert.ok(enter(p,s,1));
  const t=p.active[0];
@@ -195,7 +195,7 @@ test('decision join cannot expose rejected levels, mix versions, or grant entry 
  const s={...signal(),id:'123',takeProfit1:105,takeProfit2:109,takeProfit3:113};
  const p=metrics(),scan={market:'futures',opportunities:[s],strong:[s],active:[s],radar:{topOpportunities:[s],breakouts:[s],unusualVolume:[s]}};
  const output=()=>screened(scan,report(p,'futures'),1500);
- p.decisions={futures:{ETHUSDT:{rules:'F10',status:'rejected',reason:'market',side:'LONG',at:600,signalCandleAt:s.signalCandleAt}}};
+ p.decisions={futures:{ETHUSDT:{rules:'F11',status:'rejected',reason:'market',side:'LONG',at:600,signalCandleAt:s.signalCandleAt}}};
  const rejected=output();
  assert.equal(rejected.opportunities[0].selection.reason,'market');
  assert.ok(['active','strong','opportunities'].every(k=>rejected[k][0].target===null&&rejected[k][0].entryPrice===null));
@@ -233,8 +233,8 @@ test('verified entry-minute prints honor first touch even if both levels traded'
 });
 test('trade quality excludes old positions and isolates average losses and closed drawdown',()=>{
  const p=metrics();
- p.closed=[5,-4,-3,1].map((net,exit)=>({net,fees:1,market:'spot',rules:'S10',exit}));
- p.closed.push({net:99,market:'spot',rules:'S5'},{net:-22,market:'futures',rules:'F10',fees:1,exit:7});
+ p.closed=[5,-4,-3,1].map((net,exit)=>({net,fees:1,market:'spot',rules:'S11',exit}));
+ p.closed.push({net:99,market:'spot',rules:'S5'},{net:-22,market:'futures',rules:'F11',fees:1,exit:7});
  const r=report(p,'spot').results;
  assert.equal(r.losses,2);assert.equal(r.mean,-.25);assert.equal(r.drawdown,7);assert.equal(r.averageLoss,-3.5);
  assert.equal(r.averageWin,3);assert.equal(r.fees,4);assert.equal(r.profitFactor,6/7);

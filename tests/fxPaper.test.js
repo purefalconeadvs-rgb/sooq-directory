@@ -2,9 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {weekend} = require('../platform/lib/forex');
+const {atr} = require('../platform/lib/indicators');
 const {initial,calendar,analyzeFx,entryReason,openTrade,settle,update,view} = require('../platform/lib/fxPaper');
 
-const minute = 60000, end = Date.parse('2026-12-17T08:00Z'), at = end+10000;
+const minute = 60000, end = Date.parse('2026-12-17T08:10Z'), at = end+10000;
 const iso = t=>new Date(t).toISOString();
 const closeTo = (x,y)=>assert.ok(Math.abs(x-y)<1e-9, x+' differs from '+y);
 const macro = {status:'pass',kind:'calendar',asOf:iso(at)};
@@ -13,22 +14,59 @@ const bar = (t,level=1.1)=>({openTime:t,closeTime:t+minute-1,open:level,close:le
   high:level+.00001,low:level-.00001,volume:20});
 const deps = (q,t=at,history=assert.fail)=>({quote:async()=>q,macro:async()=>macro,clock:()=>t,history});
 
-function fixture(d=1) {
+function fixture(d=1,cutoff=end) {
   const candles = {};
-  for (const [tf,step] of Object.entries({'15m':15*minute,'1h':60*minute,'4h':240*minute})) {
+  for (const [tf,step] of Object.entries({'5m':5*minute,'15m':15*minute,'4h':240*minute})) {
     const bars = [];
-    for (let t=end-step;bars.length<80;t-=step) {
+    for (let t=cutoff-cutoff%step-step;bars.length<80;t-=step) {
       if (weekend(t)||weekend(t+step-1)) continue;
       const i = bars.length, close = 1.1-d*(i*.00007+(i%3===2 ? .00025 : 0)), open = close-d*.00006;
+      const wick = tf==='15m' ? .00015 : .0001;
       bars.unshift({openTime:t,closeTime:t+step-1,open,close,
-        high:Math.max(open,close)+.0001,low:Math.min(open,close)-.0001,volume:300});
+        high:Math.max(open,close)+wick,low:Math.min(open,close)-wick,volume:300});
     }
     candles[tf] = bars;
   }
   const q = {ok:true,reason:'ok',symbol:'EURUSD',market:'forex',source:'forex',
-    closed:false,delayed:false,asOf:at-2000,price:1.1,bid:1.09995,ask:1.10005,candles};
-  return {q,s:analyzeFx(candles,macro,at),p:initial()};
+    closed:false,delayed:false,asOf:cutoff+8000,price:1.1,bid:1.09995,ask:1.10005,candles};
+  return {q,s:analyzeFx(candles,macro,cutoff+10000),p:initial()};
 }
+
+test('FX11 uses closed M5 timing and M15 volatility, and reconsiders after five minutes',async()=>{
+  const {s,q,p} = fixture();
+  assert.equal(s.signalCandleAt,iso(end-1));
+  assert.equal(s.analysis.end,end);
+  assert.equal(s.strategyVersion,'FX11');
+  assert.deepEqual(s.timeframesAnalyzed,['4h','15m','5m']);
+  closeTo(s.indicators.atr,atr(q.candles['15m']).at(-1));
+  await update(p,at,deps({...q,bid:1.0998,ask:1.1002}));
+  assert.equal(p.active.length,0);
+  const next=at+5*minute;
+  await update(p,next,deps(fixture(1,end+5*minute).q,next));
+  assert.equal(p.decision.end,end+5*minute);
+  assert.equal(p.active.length,1);
+  assert.equal(p.active[0].rules,'FX11');
+});
+
+test('FX11 accepts only complete synchronized frames and cannot qualify a doji',async()=>{
+  const {q}=fixture();
+  const minimum={'5m':21,'15m':34,'4h':21};
+  const frames=Object.fromEntries(Object.entries(minimum).map(([tf,n])=>[tf,q.candles[tf].slice(-n)]));
+  const s=analyzeFx(frames,macro,at);
+  assert.equal(s.side,'LONG');
+  assert.equal(s.analysis.end,end);
+  for(const tf of Object.keys(minimum)){
+    assert.equal(analyzeFx({...frames,[tf]:frames[tf].slice(1)},macro,at),null);
+    const gap=structuredClone(q.candles);
+    gap[tf].splice(-5,1);
+    assert.equal(analyzeFx(gap,macro,at),null);
+  }
+  const bar=q.candles['5m'].at(-1);
+  bar.open=bar.close;
+  const p=await update(initial(),at,deps(q));
+  assert.equal(p.snapshot.signal.side,'WAIT');
+  assert.equal(p.active.length,0);
+});
 
 test('FX calendar blocks high-impact scheduled US/EU events within 15 minutes and marks missing feeds',async()=>{
   const event = delta=>({countryCode:'US',importance:'high',timeMode:'exact',time:iso(at+delta*minute)});
@@ -55,11 +93,42 @@ test('FX rejects delayed, post-window, wide-spread, drifted, conflicted or weak 
   assert.equal(entryReason(p,s,{...q,asOf:end+2*minute},end+2*minute),'late');
   assert.equal(entryReason(p,s,{...q,ask:1.1002,bid:1.0998},at),'spread');
   assert.equal(entryReason(p,s,{...q,price:1.11,bid:1.10995,ask:1.11005},at),'gap');
-  assert.equal(entryReason(p,{...s,score:.69},q,at),'score');
+  assert.equal(entryReason(p,{...s,score:.599999},q,at),'score');
+  assert.equal(entryReason(p,{...s,score:.60},q,at),null);
+  assert.equal(entryReason(p,{...s,signalCandleAt:iso(end-1-5*minute)},q,at),'late');
+  assert.equal(entryReason({...p,closed:[{exit:at-15*minute+1}]},s,q,at),'cooldown');
+  assert.equal(entryReason({...p,closed:[{exit:at-15*minute}]},s,q,at),null);
   for (const key of ['fundamental','technical','candles']) {
     const analysis = {...s.analysis,[key]:{status:'conflict'}};
     assert.equal(entryReason(p,{...s,analysis},q,at),key);
   }
+});
+
+test('FX11 does not reclassify FX10 positions, accounting, or carry over an obsolete decision',async()=>{
+  const {p,q,s}=fixture();
+  openTrade(p,s,q,at-6*minute);
+  const old=p.active[0];
+  old.rules='FX10';
+  p.decision={end,signal:{strategyVersion:'FX10',selection:{status:'entered'}}};
+  p.snapshot={...q,signal:p.decision.signal};
+  p.last=at-5000;
+  const start=view(p,at);
+  assert.equal(start.signal,null);
+  assert.equal(start.journal.byRules.find(r=>r.rules==='FX10').open,1);
+  await update(p,at,deps(q,at,async from=>[{...bar(from),high:old.targets[0]+.0001}]));
+  assert.equal(p.closed.length,1);
+  assert.equal(p.closed[0].rules,'FX10');
+  assert.equal(p.active.length,0);
+  assert.equal(p.decision.rules,'FX11');
+  assert.equal(p.decision.signal.selection.reason,'cooldown');
+  const {journal}=view(p,at);
+  assert.equal(journal.current,'FX11');
+  assert.equal(journal.count,1);
+  closeTo(journal.net,p.closed[0].net);
+  assert.deepEqual(journal.byRules,[
+    {rules:'FX11',count:0,wins:0,net:0,open:0},
+    {rules:'FX10',count:1,wins:1,net:p.closed[0].net,open:0}
+  ]);
 });
 
 test('FX update persists both entries and vetoes across same-candle retries and restarts',async()=>{

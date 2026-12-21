@@ -62,7 +62,7 @@ function checkRejection(p, market, reason) {
 }
 
 test('new entries validate every minute including the live minute in either market', async () => {
-  for (const [market, side, rules] of [['spot','LONG','S10'], ['futures','SHORT','F10']]) {
+  for (const [market, side, rules] of [['spot','LONG','S11'], ['futures','SHORT','F11']]) {
     for (const age of [10000, 70000]) {
       const x = scenario({market, side, age});
       const p = await x.run();

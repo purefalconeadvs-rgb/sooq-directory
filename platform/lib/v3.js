@@ -8,7 +8,7 @@ const {plan,minGrade,maxDistance,comparePicks,sameWave,liquid,fee,slip,weights,r
 const {entryMinute}=require('./entryMinute');
 const {evidence,comparison,delayReason,pathReason}=require('./quality');
 const {layerReason,analysisStats}=require('./analysis');
-const isSingle=t=>t.rules==='X8' || t.rules==='F9' || t.rules==='S9' || t.rules===rulesFor(t.market) ||
+const isSingle=t=>t.rules==='X8' || t.rules==='F10' || t.rules==='S10' || t.rules==='F9' || t.rules==='S9' || t.rules===rulesFor(t.market) ||
  t.rules===(t.market==='spot'?'S7':'F7') || t.rules===(t.market==='spot'?'S6':'F6');
 const minute=60000;
 const holdingTime=t=>(t.rules==='X8'?48:4)*3600000;
@@ -45,6 +45,7 @@ function reason(s,scan,breadth=breadthOf(scan.tickers,s.tradeType)){
  const d=direction(s),i=s.indicators, f=s.flow;
  if(s.focus===true){
   if(!focusPair(s))return 'unsupported';
+  if(s.version11)return null;
   const minimum=s.baseAsset==='PAXG'?1000000:10000000;
   if(!Number.isFinite(s.usdVolume24h)||s.usdVolume24h<minimum||
       !(i?.atr>0&&i.atr/s.entryPrice<=.025)||!(Number.isFinite(i.volumeRatio)&&i.volumeRatio>=.5))return 'liquidity';
@@ -66,24 +67,30 @@ function reason(s,scan,breadth=breadthOf(scan.tickers,s.tradeType)){
 function enter(p,s,now,skip=()=>{},trial=false) {
  const reject=key=>{skip(key);return false;};
  const issued=Date.parse(s.issuedAt), end=Date.parse(s.signalCandleAt)+1;
- const timing=delayReason(end,now);
+ const timing=delayReason(end,now,s);
  if(timing)return reject(timing);
- if(s.focus===true&&(!focusPair(s)||!Array.isArray(s.confirmation?.venues)||
-    s.confirmation.venues.length!==s.confirmation.checks?.length))return reject('invalid_signal');
- if(!supports(s.tradeType,s.quoteAsset)||!Number.isFinite(s.score)||!(s.score>=minGrade(s) && s.score<=1) || s.confirmation?.market!==s.tradeType ||
-    (s.confirmation?.checks?.length!==2&&!(s.focus===true&&s.confirmation?.checks?.length===1)) || s.confirmation.end!==end ||
+ if(!supports(s.tradeType,s.quoteAsset)||!Number.isFinite(s.score)||!(s.score>=minGrade(s) && s.score<=1) ||
     !(issued>=end && issued<=now))return reject('invalid_signal');
+ if(s.version11){
+  if(!s.focus||!focusPair(s)||trial||s.primaryTf!=='5m'||s.strategyVersion!==rulesFor(s.tradeType)||
+     !(s.side==='LONG'||(s.tradeType==='futures'&&s.side==='SHORT')))return reject('invalid_signal');
+ }else{
+  if(s.focus===true&&(!focusPair(s)||!Array.isArray(s.confirmation?.venues)||
+     s.confirmation.venues.length!==s.confirmation.checks?.length))return reject('invalid_signal');
+  if(s.confirmation?.market!==s.tradeType||s.confirmation.end!==end||
+     (s.confirmation.checks?.length!==2&&!(s.focus===true&&s.confirmation.checks?.length===1)))return reject('invalid_signal');
+ }
  if(!trial){
   const blocked=layerReason(s,now);
   if(blocked)return reject(blocked);
  }
- if(sameWave(p,s))return reject('same_wave');
+ if(!s.version11&&sameWave(p,s))return reject('same_wave');
  if(pause(p,now))return reject('paused');
  if(p.active.length>=4)return reject('capacity');
  if(p.active.some(t=>t.base===s.baseAsset))return reject('risk');
- if(p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<3600000))return reject('cooldown');
+ if(p.closed.some(t=>t.base===s.baseAsset&&now-t.exit<(s.version11?900000:3600000)))return reject('cooldown');
  // Merge repeated signals on the same instrument, including across cash and perpetuals.
- if(s.focus===true && p.closed.some(t=>t.base===s.baseAsset && t.side===s.side &&
+ if(s.focus===true && !s.version11 && p.closed.some(t=>t.base===s.baseAsset && t.side===s.side &&
    now-t.start<86400000 && t.rules===rulesFor(t.market)))return reject('repeat_direction');
  const order=plan(s,s.currentPrice);
  if(!order)return reject('levels');
@@ -105,7 +112,7 @@ function enter(p,s,now,skip=()=>{},trial=false) {
   issuedAt:s.issuedAt,signalCandleAt:s.signalCandleAt,signalId:s.id,
   start:now,cursor:Math.floor(now/minute)*minute,leverage,size,price:order.price,stop:s.stopPrice,
   targets:order.targets,atr:s.indicators.atr,left:1,hits:0,initialStop:s.stopPrice,
-  net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow.pressure,
+  net:0,fees:size*fee,funding:0,mark:s.currentPrice,oi:s.oi,pressure:s.flow?.pressure,
   rules:trial?'X8':order.rules,confirmation:s.confirmation,depth:s.depth,netR:order.netR,plannedLoss:size*order.loss};
  book(p,t,-t.fees,now);p.active.push(t);return true;
 }
@@ -182,12 +189,12 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
  for(const market of Object.keys(decisions)){
   for(const [symbol,d] of Object.entries(p.decisions?.[market]||{})){
    const age=now-(Date.parse(d.signalCandleAt)+1);
-   if(d.rules===version(market)&&age>=0&&age<900000)decisions[market][symbol]=d;
+   if(d.rules===version(market)&&age>=0&&age<(d.version11?300000:900000))decisions[market][symbol]=d;
   }
  }
  function rejected(s,code){
   count(s.tradeType,code);
-  decisions[s.tradeType][s.symbol]={status:'rejected',reason:code,at:clock(),rules:version(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
+  decisions[s.tradeType][s.symbol]={version11:s.version11,status:'rejected',reason:code,at:clock(),rules:version(s.tradeType),side:s.side,signalCandleAt:s.signalCandleAt};
  }
  for(const t of [...p.active]){
   const rt=runtimes.find(r=>r.market===t.market);
@@ -228,11 +235,11 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
   const scan=snapshots[index];
   if(!scan.dataHealth?.ok){skip('offline');continue;}
   refs[rt.market]=scan.opportunities.find(s=>s.symbol==='BTCUSDT');
-  const breadth=trialScreen?null:breadthOf(scan.tickers,rt.market);
+  const breadth=trialScreen||rt.focus?null:breadthOf(scan.tickers,rt.market);
   if(!trialScreen)p.analysisStats[rt.market]=analysisStats(scan.active);
   const candidates=trialScreen?trialScreen(scan,rt.market,skip):scan.active;
   for(const s of candidates){
-   if(rt.focus===true && (!s.focus||!focusPair(s))){skip('unsupported');continue;}
+   if(rt.focus===true && (!s.focus||!focusPair(s)||(scan.schemaVersion===11&&!s.version11))){skip('unsupported');continue;}
    if(s.tradeType!==rt.market){skip('invalid_signal');continue;}
    const previous=decisions[rt.market][s.symbol];
    if(previous?.rules===version(rt.market)&&previous.signalCandleAt===s.signalCandleAt&&
@@ -242,7 +249,7 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
    if(!Number.isFinite(s.score)||s.score<minGrade(s)||s.score>1){rejected(s,'score');continue;}
    if(!supports(rt.market,s.quoteAsset)){rejected(s,'quote');continue;}
    if(p.seen[s.tradeType+':'+s.symbol]===s.signalCandleAt)continue;
-   const timing=delayReason(Date.parse(s.signalCandleAt)+1,clock());
+   const timing=delayReason(Date.parse(s.signalCandleAt)+1,clock(),s);
    if(timing){rejected(s,timing);continue;}
    if(!s.focus&&refs[rt.market]?.signalCandleAt!==s.signalCandleAt){rejected(s,'unsynced');continue;}
    const why=trialScreen?null:reason(s,scan,breadth)||layerReason(s,clock());
@@ -257,15 +264,17 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
   if(p.active.length>=4){skip('capacity');continue;}
   if(pause(p,now)){skip('paused');continue;}
   const key=s.tradeType+':'+s.symbol;
-  if(s.tradeType==='futures'){
+  if(!s.version11&&s.tradeType==='futures'){
    s.oi=await (deps.risingInterest||risingInterest)(s.symbol);
    if(!s.focus&&!s.oi){skip('oi');continue;}
   }
-  s.confirmation=await check(s);
-  if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
-  if(sameWave(p,s)){skip('same_wave');continue;}
+  if(!s.version11){
+   s.confirmation=await check(s);
+   if(s.confirmation.error){skip('confirmation_'+s.confirmation.error);continue;}
+   if(sameWave(p,s)){skip('same_wave');continue;}
+  }
   const end=Date.parse(s.signalCandleAt)+1, requested=clock();
-  const timing=delayReason(end,requested);
+  const timing=delayReason(end,requested,s);
   if(timing){skip(timing);continue;}
   const rt=runtimes.find(x=>x.market===s.tradeType);
   const path=Promise.resolve().then(()=>rt.fetch1m(s.symbol,end,requested)).catch(()=>null);
@@ -284,6 +293,12 @@ async function cycle(p,runtimes,now=Date.now(),deps={},trialScreen=null){
  p.marketFeeds={};
  if(!trialScreen)await Promise.all(runtimes.map(async ({market})=>{
   const btc=refs[market];
+  if(btc?.version11){
+   const q=await getDepth(btc);
+   p.depthHealth[market]={symbol:btc.symbol,ok:!!q?.ok,at:q?.at,error:q?.error};
+   p.marketFeeds[market]=[!!q?.ok];
+   return;
+  }
   const [probe,bookCheck]=btc?.flow?await Promise.all([
     check({...btc,tradeType:market,side:btc.flow.close>btc.flow.open?'LONG':'SHORT'}),
     getDepth({...btc,tradeType:market})

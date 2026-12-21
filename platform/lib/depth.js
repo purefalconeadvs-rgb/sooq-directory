@@ -54,8 +54,9 @@ async function depth(signal, request = fetchJson, clock = Date.now) {
 
   const focused = signal.focus === true;
   const allowed = venuesFor(signal);
-  const requested = focused && signal.confirmation ? signal.confirmation.venues : allowed;
-  if (!Array.isArray(requested) || !requested.length || new Set(requested).size !== requested.length ||
+  const primaryOnly = focused && signal.version11 === true;
+  const requested = primaryOnly ? [] : focused && signal.confirmation ? signal.confirmation.venues : allowed;
+  if (!Array.isArray(requested) || (!primaryOnly && !requested.length) || new Set(requested).size !== requested.length ||
       !requested.every(venue => allowed.includes(venue))) return fail('unsupported');
   const instId = base + '-' + quoteAsset + (spot ? '' : '-SWAP');
   const primary = (spot ? DATA_API + '/api/v3/' : 'https://fapi.binance.com/fapi/v1/') + 'depth?symbol=' + symbol + '&limit=';
@@ -123,7 +124,7 @@ async function depth(signal, request = fetchJson, clock = Date.now) {
       books.push({bid, ask, bidUsd, askUsd, ts: stamp, spreadBps, imbalance: (bidUsd - askUsd) / (bidUsd + askUsd)});
       if (venue) venues.push(venue);
     }
-    if (!venues.length) return fail(missing || 'unavailable');
+    if (!primaryOnly && !venues.length) return fail(missing || 'unavailable');
     const mids = books.map(q => (q.bid + q.ask) / 2);
     if (Math.max(...mids) / Math.min(...mids) > 1.005) return fail('divergence');
     return {ok: true, market, quoteAsset, at, books, ...(focused ? {venues} : {})};

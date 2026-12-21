@@ -7,7 +7,7 @@ const {enter,report,metrics}=require('../platform/lib/v3');
 const {candlePatterns}=require('../platform/lib/indicators');
 const {analyzeSymbol}=require('../platform/lib/analyze');
 const {screened,qualifiedSignals}=require('../platform/lib/screened');
-const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S10',fees:0,size:100,price:100,exitPrice:100});
+const row=(net,exit)=>({net,exit,market:'spot',side:'LONG',rules:'S11',fees:0,size:100,price:100,exitPrice:100});
 const sample=(n=30)=>Array.from({length:n},(_,i)=>row(i%3===0?-1:1,i+1));
 const assess=(rows,at)=>evidence(rows,'spot','LONG',at);
 test('eligibility requires prior closes by market, direction and rules, and uses only the latest 30',()=>{
@@ -39,7 +39,7 @@ test('small positive net fails after adverse costs, including shorts, partial sa
  assert.equal(assess(rows.slice(1)).reason,'sample');
  assert.equal(assess([]).stressedNet,null);
  assert.equal(assess(sample().map(t=>({...t,net:.1}))).reason,'costs');
- const shorts=rows.map(t=>({...t,rules:'F10',market:'futures',side:'SHORT',size:500,exitPrice:80,net:.44}));
+ const shorts=rows.map(t=>({...t,rules:'F11',market:'futures',side:'SHORT',size:500,exitPrice:80,net:.44}));
  const short=evidence(shorts,'futures','SHORT');
  assert.equal(short.reason,'costs');assert.ok(Math.abs(short.stressedNet+.30)<1e-10);
  const good=sample();delete good[0].exitPrice;
@@ -48,7 +48,7 @@ test('small positive net fails after adverse costs, including shorts, partial sa
 });
 test('comparison is descriptive only, partitioned on information captured at entry',()=>{
  const p=metrics();
- p.closed=[...sample(),...[4,-2,-1,3].map((net,i)=>({...row(net,i),rules:'F10',market:'futures',exhaustion:[false,true,false,null][i]})),
+ p.closed=[...sample(),...[4,-2,-1,3].map((net,i)=>({...row(net,i),rules:'F11',market:'futures',exhaustion:[false,true,false,null][i]})),
    {...row(97,4),market:'futures',rules:'F6',exhaustion:false}];
  const copy=structuredClone(p);
  const sums=comparison(p.closed);

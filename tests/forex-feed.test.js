@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {fetchForex,forexHistory,forexMinuteHistory,weekend} = require('../platform/lib/forex');
 const at = Date.parse('2026-12-21T05:50:10Z');
-const M15 = 900000, steps = {'15m':M15,'1h':4*M15,'4h':16*M15};
+const M15 = 900000, steps = {'5m':M15/3,'15m':M15,'4h':16*M15};
 const iso = t=>new Date(t).toISOString();
 const row = t=>({openTime:iso(t),open:1.02,low:1.01,high:1.05,close:1.04,
   volume:0,tickVolume:452,isOpen:false});
@@ -14,7 +14,7 @@ function fixture(now=at) {
   const data = {}, calls = [];
   for (const [interval,step] of Object.entries(steps)) {
     const boundary = Math.floor(now/step)*step;
-    const bars = Array.from({length:405},(_,i)=>row(boundary-i*step));
+    const bars = Array.from({length:interval==='5m'?900:405},(_,i)=>row(boundary-i*step));
     bars[0].isOpen = true;
     data[interval] = {symbol:q.symbol,interval,bars};
   }
@@ -29,16 +29,17 @@ function fixture(now=at) {
 test('FX exposes only completed UTC candles, in ascending order, with tick activity and a timestamped mid',async()=>{
   const {data,get,calls} = fixture();
   // Even if the upstream open flag is wrong, never use an unfinished bar.
-  data['1h'].bars[0].isOpen = false;
+  data['5m'].bars[0].isOpen = false;
   data['15m'].bars.unshift(row(at-at%M15+M15));
   const feed = await fetchForex(at,get);
   assert.equal(feed.ok,true);
   assert.equal(calls.length,4);
+  assert.deepEqual(Object.keys(feed.candles),['5m','15m','4h']);
   assert.deepEqual([feed.market,feed.symbol,feed.source,feed.price,feed.asOf,feed.volumeType],
     ['forex','EURUSD','forex',1.04,at-5000,'ticks']);
   for (const [tf,step] of Object.entries(steps)) {
     const bars = feed.candles[tf];
-    assert.equal(bars.length,{'15m':192,'1h':168,'4h':180}[tf]);
+    assert.equal(bars.length,{'5m':288,'15m':192,'4h':180}[tf]);
     assert.equal(bars.at(-1).closeTime,at-at%step-1);
     assert.ok(bars.every((b,i)=>b.openTime%step===0 && b.closeTime===b.openTime+step-1 &&
       b.volume===452 && (!i || b.openTime>bars[i-1].closeTime)));
@@ -55,7 +56,7 @@ test('FX weekends honor New York local time, independently of provider status',a
     assert.equal(quote.price,null);
   }
   assert.equal(calls.length,0);
-  for (const time of ['2026-07-05T21:20Z','2026-12-18T21:25Z']) {
+  for (const time of ['2026-07-05T21:20:10Z','2026-12-18T21:25:10Z']) {
     const t = Date.parse(time);
     assert.equal((await fetchForex(t,fixture(t).get)).ok,true);
   }
@@ -97,7 +98,7 @@ test('FX fails closed on feed outages, bad spreads, inconsistent mids, stale or 
     assert.equal(result.price,null);
     assert.deepEqual(result.candles['15m'],[]);
   }
-  const justAfter = at-at%M15+2000;
+  const justAfter = at-at%steps['5m']+2000;
   assert.equal((await fetchForex(justAfter,fixture(justAfter).get)).delayed,true);
   assert.equal((await fetchForex(at,async()=>{throw Error('network')})).reason,'unavailable');
 });
@@ -105,16 +106,56 @@ test('FX fails closed on feed outages, bad spreads, inconsistent mids, stale or 
 test('FX rejects duplicate, malformed or missing recent bars and never borrows a different frame',async()=>{
   for (const [change,reason] of [
     [data=>data['15m'].bars.splice(1,1),'history_missing'],
-    [data=>{data['1h'].bars[3].isOpen=true},'history_missing'],
+    [data=>{data['5m'].bars[3].isOpen=true},'history_missing'],
     [data=>data['4h'].bars.push(data['4h'].bars[1]),'invalid_candles'],
     [data=>{data['15m'].bars[1].high=1.015},'invalid_candles'],
-    [data=>{data['1h'].bars[2].tickVolume=0},'invalid_candles'],
+    [data=>{data['5m'].bars[2].tickVolume=0},'invalid_candles'],
     [data=>{data['4h'].interval='1h'},'invalid_candles'],
-    [data=>{data['1h'].bars[1].openTime=iso(at)},'invalid_candles'],
+    [data=>{data['5m'].bars[1].openTime=iso(at)},'invalid_candles'],
   ]) {
     const {data,get} = fixture();
     change(data);
     assert.equal((await fetchForex(at,get)).reason,reason);
+  }
+});
+
+test('FX retries only a failed transport once, never a rate limit or malformed payload',async()=>{
+  const {get} = fixture();
+  for (const [status,reason,count] of [[502,'ok',2],[429,'unavailable',1],[200,'invalid_candles',1]]) {
+    let attempts=0;
+    const snapshot=await fetchForex(at,async url=>{
+      if(url.includes('interval=5m') && ++attempts===1) {
+        if(status===200)return {};
+        throw Object.assign(Error('feed'),{status});
+      }
+      return get(url);
+    });
+    assert.equal(snapshot.reason,reason);
+    assert.equal(attempts,count);
+  }
+  let attempts=0;
+  const result=await fetchForex(at,async url=>{
+    if(url.includes('interval=15m')){
+      attempts++;
+      throw Object.assign(Error('timeout'),{name:'TimeoutError'});
+    }
+    return get(url);
+  });
+  assert.equal(attempts,2);
+  assert.equal(result.reason,'unavailable');
+  assert.deepEqual(result.candles,{'5m':[],'15m':[],'4h':[]});
+});
+
+test('FX keeps only contiguous recent observations, allowing minimum warmup after a feed gap',async()=>{
+  const now=Date.parse('2026-12-18T08:10:10Z');
+  for(const [tf,n] of Object.entries({'5m':21,'15m':34,'4h':21})) {
+    const {get,data}=fixture(now);
+    data[tf].bars.splice(n+1,1);
+    const snapshot=await fetchForex(now,get);
+    assert.equal(snapshot.ok,true);
+    assert.equal(snapshot.candles[tf].length,n);
+    data[tf].bars.splice(n,1);
+    assert.equal((await fetchForex(now,get)).reason,'history_missing');
   }
 });
 

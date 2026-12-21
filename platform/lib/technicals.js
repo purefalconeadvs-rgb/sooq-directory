@@ -198,4 +198,4 @@ function assessTechnicals(candlesByTf,side,{focus=false,forex=false}={}) {
   };
 }
 
-module.exports = {assessTechnicals};
+module.exports = {assessTechnicals,patternsAt,bullish,bearish,complete,fxComplete};

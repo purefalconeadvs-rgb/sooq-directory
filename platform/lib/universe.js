@@ -44,12 +44,11 @@ const DEFAULTS = Object.freeze({
 function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot" }) {
   const opts = { ...DEFAULTS, ...options };
   if (opts.focus === true) {
-    // Keep fresh quotes on the watchlist during quieter periods. The entry
-    // checks independently enforce actual turnover, spread and available depth.
+    // The focused watchlist has no turnover or trade-count threshold.
     exchangeSymbols = (exchangeSymbols || []).filter(focusPair);
     opts.cap = FOCUS_SYMBOLS.length;
     opts.minUsdVolume24h = 0;
-    opts.minTrades24h = 1;
+    opts.minTrades24h = 0;
   }
   const tickerBySymbol = new Map();
   for (const t of tickers || []) tickerBySymbol.set(t.symbol, t);
@@ -124,8 +123,9 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     const trades = Number(t.count);
     const lastPrice = Number(t.lastPrice);
     if (
-      (opts.focus === true && (!(usdVolume > 0) || !Number.isSafeInteger(trades) ||
-        !Number.isFinite(Number(t.priceChangePercent)) || t.priceChangePercent == null || t.priceChangePercent === "")) ||
+      (opts.focus === true && (!Number.isSafeInteger(trades) ||
+        [t.count,t.quoteVolume,t.priceChangePercent,t.lastPrice].some(v =>
+          !(typeof v === "number" || (typeof v === "string" && v.trim())) || !Number.isFinite(Number(v))))) ||
       !Number.isFinite(usdVolume) ||
       usdVolume < opts.minUsdVolume24h ||
       !Number.isFinite(lastPrice) || !(lastPrice > 0) ||

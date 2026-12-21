@@ -14,7 +14,7 @@ function screened(cache, journal, now = Date.now()) {
     const {takeProfit1,takeProfit2,takeProfit3,...row} = s;
     const waiting = !['LONG','SHORT'].includes(s.side);
     const end = Date.parse(s.signalCandleAt)+1;
-    const fresh = now>=end && now-end<900000;
+    const fresh = now>=end && now-end<(s.version11?300000:900000);
     const trade = !waiting && fresh && cache.market===s.tradeType && trades.find(t=>hasSignal(t,s));
     if (trade) {
       return {...row, strategyVersion:rules,analysis:trade.analysis??null,
