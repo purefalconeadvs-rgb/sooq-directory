@@ -4,23 +4,27 @@ import { getStore, getDatabase } from "./storage.mjs";
 const require = createRequire(import.meta.url);
 const { createAuth } = require("../platform/lib/auth.js");
 const { screened, qualifiedSignals, eligibleSignal } = require("../platform/lib/screened.js");
-import {readV3,readPerformance} from "./v3.mjs";
+import {readV3,readPerformance,readFX} from "./v3.mjs";
+async function fxAvailability(ctx) {
+  const fx = await readFX(ctx).catch(()=>null);
+  return {available:!!fx?.available,connected:!!fx?.connected,symbol:'EURUSD',reason:fx?.reason||'unavailable'};
+}
 async function dashboard(rt,force=false) {
-  const [cache,journal]=await Promise.all([rt.getFreshCache(force),readV3(rt.ctx,rt.market)]);
-  return screened(cache,journal);
+  const [cache,journal,forex]=await Promise.all([rt.getFreshCache(force),readV3(rt.ctx,rt.market),fxAvailability(rt.ctx)]);
+  return screened({...cache, marketsAvailability:{...cache.marketsAvailability,forex}},journal);
 }
 const binance = require("../platform/lib/binance.js");
 const { namespace: experimentNamespace } = require("../platform/lib/experiment.js");
 const { marketName } = require("../platform/lib/market.js");
 const { createRuntime } = require("../platform/lib/runtime.js");
 const { runTick, buildReport, dubaiDay } = require("../platform/lib/paperTracker.js");
-const { forexStatus } = require("../platform/lib/forex.js");
+
 
 const runtimes = new Map();
 export function runtimeFor(context, market) {
   const ctx = context?.deploy?.context || process.env["CONTEXT"] || "unknown";
   const key = `${ctx}:${market}`;
-  if (!runtimes.has(key)) runtimes.set(key, createRuntime(ctx, { getStore, getDatabase, market }));
+  if (!runtimes.has(key)) runtimes.set(key, createRuntime(ctx, { getStore, getDatabase, market, focus:true }));
   return runtimes.get(key);
 }
 
@@ -190,7 +194,7 @@ export default async (request, context) => {
     if (path === "/api/markets") {
       const cache = await getFreshCache();
       return json(200, {
-        availability: unavailableMarkets(),
+        availability: { ...unavailableMarkets(), forex: await fxAvailability(rt.ctx) },
         allowSynthetic: false,
         tickers: cache.tickers || [],
       });
@@ -263,7 +267,7 @@ export default async (request, context) => {
       return json(410,{ok:false,readOnly:true,error:"The legacy journal is archived."});
     }
     if (path === "/api/forex") {
-      return json(200, forexStatus());
+      return json(200, await readFX(rt.ctx));
     }
     if (path === "/api/alerts") {
       return json(200, { alerts: [] });

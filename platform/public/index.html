@@ -42,11 +42,11 @@
         </div>
         <nav class="nav" id="side-nav">
           <button type="button" class="nav-item active" data-panel="dashboard"><span class="nav-icon" aria-hidden="true">▦</span><span data-i18n="navDashboard">لوحة التحكم</span></button>
+          <button type="button" class="nav-item" data-panel="forex"><span class="nav-icon" aria-hidden="true">¤</span><span data-i18n="navForex">الفوركس</span></button>
+          <button type="button" class="nav-item" data-panel="performance"><span class="nav-icon" aria-hidden="true">▤</span><span data-i18n="navPerf">الأداء</span></button>
           <button type="button" class="nav-item" data-panel="opportunities"><span class="nav-icon" aria-hidden="true">◈</span><span data-i18n="navOpps">الفرص</span></button>
           <button type="button" class="nav-item" data-panel="radar"><span class="nav-icon" aria-hidden="true">◎</span><span data-i18n="navRadar">رادار السوق</span></button>
           <button type="button" class="nav-item" data-panel="markets"><span class="nav-icon" aria-hidden="true">≋</span><span data-i18n="navMarkets">الأسواق</span></button>
-          <button type="button" class="nav-item" data-panel="forex"><span class="nav-icon" aria-hidden="true">¤</span><span data-i18n="navForex">الفوركس</span></button>
-          <button type="button" class="nav-item" data-panel="performance"><span class="nav-icon" aria-hidden="true">▤</span><span data-i18n="navPerf">الأداء</span></button>
           <button type="button" class="nav-item" data-panel="alerts"><span class="nav-icon" aria-hidden="true">♧</span><span data-i18n="navAlerts">التنبيهات</span><span id="alert-badge" class="badge">0</span></button>
           <button type="button" class="nav-item" data-panel="assistant"><span class="nav-icon" aria-hidden="true">✦</span><span data-i18n="navAssistant">المساعد</span></button>
           <button type="button" class="nav-item" data-panel="admin"><span class="nav-icon" aria-hidden="true">▧</span><span data-i18n="navAdmin">لوحة المالك</span></button>
@@ -74,28 +74,25 @@
 
         <main class="content">
           <div class="market-switch" role="group" aria-label="السوق">
-            <button type="button" class="chip active" data-market="spot" aria-pressed="true">الفوري · Spot</button>
-            <button type="button" class="chip" data-market="futures" aria-pressed="false">العقود الآجلة · Futures</button>
+            <button type="button" class="chip active" data-market="spot" aria-pressed="true" data-i18n="tabSpot">الفوري</button>
+            <button type="button" class="chip" data-market="futures" aria-pressed="false" data-i18n="tabFutures">العقود الآجلة</button>
+            <button type="button" class="chip" id="fx-tab" aria-pressed="false" data-i18n="tabForex">الفوركس</button>
           </div>
-          <p id="market-description" class="notice">السوق الفوري — شراء أو انتظار/تجنّب؛ لا صفقات بيع قصير.</p>
+          <div class="scope-strip">
+            <span class="paper-tag" data-i18n="paperTag">محاكاة فقط</span>
+            <p id="market-description"></p>
+          </div>
           <p id="market-unavailable" class="notice" role="status" hidden></p>
           <section class="panel active" data-panel-view="dashboard">
-            <div class="dashboard-overview">
-              <div class="overview-copy"><div class="overview-status"><span id="status-indicator" class="status-dot"></span><span id="status-text" data-i18n="connecting">جارٍ الاتصال</span></div>
-              <h2 data-i18n="marketOverview">نظرة عامة على السوق</h2><p id="overview-summary" class="muted" data-i18n="overviewPending">تُعرض ملخصات السوق عند اكتمال تحديث البيانات.</p></div>
-              <div class="overview-metric"><span data-i18n="marketAverage">متوسط الحركة خلال 24 ساعة</span><strong id="market-average" class="mono">—</strong><div id="market-bias">—</div></div>
-            </div>
-            <div class="stat-row">
-              <article class="stat"><span data-i18n="statActive">فرص نشطة</span><strong id="stat-active">—</strong></article>
-              <article class="stat"><span data-i18n="statWait">انتظار</span><strong id="stat-wait">—</strong></article>
-              <article class="stat"><span data-i18n="statTop">أقوى درجة</span><strong id="stat-top">—</strong></article>
-              <article class="stat"><span data-i18n="statSource">السوق</span><strong id="stat-source">—</strong></article>
-            </div>
-            <p id="coverage-line" class="muted coverage-line"></p>
-            <section id="dashboard-entries" aria-live="polite"></section>
             <section class="opportunities-section">
-              <div class="section-heading"><div><h2 data-i18n="navOpps">الفرص</h2><p id="result-count" class="muted">—</p></div><div class="view-switch" role="group" aria-label="Display mode"><button type="button" id="view-cards" class="chip active" data-i18n="viewCards">بطاقات</button><button type="button" id="view-table" class="chip" data-i18n="viewTable">جدول</button></div></div>
-              <div class="toolbar"><div class="search-field"><span aria-hidden="true">⌕</span><input id="symbol-search" type="search" data-i18n-placeholder="searchSymbol" placeholder="ابحث عن عملة" aria-label="Search symbol" /></div><div class="filters" id="filters"></div></div>
+              <div class="section-heading">
+                <div><h2 data-i18n="decisionTitle">قرارات المحاكاة</h2>
+                  <div class="overview-status"><span id="status-indicator" class="status-dot"></span><span id="status-text" data-i18n="connecting">جارٍ الاتصال</span><span id="coverage-line"></span></div>
+                </div>
+                <div class="view-switch" role="group" aria-label="Display mode"><button type="button" id="view-cards" class="chip active" data-i18n="viewCards">بطاقات</button><button type="button" id="view-table" class="chip" data-i18n="viewTable">جدول</button></div>
+              </div>
+              <div class="filter-row"><div class="filters" id="filters"></div><span id="result-count" class="muted"></span></div>
+              <p id="scope-warning" class="journal-warning" role="status" hidden></p>
               <div id="dash-list" class="cards-grid" aria-live="polite"></div>
             <div class="table-wrap" id="dash-table-wrap" hidden>
               <table>
@@ -117,6 +114,7 @@
               </table>
             </div>
             </section>
+            <section id="dashboard-entries" aria-live="polite"></section>
           </section>
 
           <section class="panel" data-panel-view="opportunities">
@@ -165,7 +163,6 @@
           </section>
 
           <section class="panel" data-panel-view="performance">
-            <div class="demo-banner" role="note"><strong>ديمو – تداول تجريبي، لا أموال حقيقية</strong><span lang="en" dir="ltr">Demo – paper trading, no real money</span></div>
             <section id="v3" class="block" aria-live="polite"></section>
             <details class="block comparison-journals">
               <summary data-i18n="comparisonTitle"></summary>
@@ -191,13 +188,7 @@
           </section>
 
           <section class="panel" data-panel-view="forex">
-            <article class="block forex-block">
-              <div class="forex-head"><h2 data-i18n="forexTitle">تحليل الفوركس</h2><span id="forex-badge" class="pill-off" data-i18n="forexOff">غير متصل</span></div>
-              <p id="forex-reason" class="muted"></p>
-              <h3 data-i18n="forexSetup">المطلوب لتفعيل الفوركس</h3>
-              <ol id="forex-setup" class="assumption-list"></ol>
-              <p class="muted" data-i18n="forexNoMix">صفحة مستقلة: لا تُخلط أزواج الكريبتو مع الفوركس ولا تُعرض أسعار أو إشارات غير حقيقية.</p>
-            </article>
+            <div id="fx-body" aria-live="polite"></div>
           </section>
 
           <section class="panel" data-panel-view="alerts">
@@ -231,8 +222,8 @@
 
       <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
         <button type="button" data-panel="dashboard" class="active"><span class="nav-icon" aria-hidden="true">▦</span><span data-i18n="navDashboard"></span></button>
-        <button type="button" data-panel="radar"><span class="nav-icon" aria-hidden="true">◎</span><span data-i18n="navRadar"></span></button>
-        <button type="button" data-panel="opportunities"><span class="nav-icon" aria-hidden="true">◈</span><span data-i18n="navOpps"></span></button>
+        <button type="button" data-panel="forex"><span class="nav-icon" aria-hidden="true">€</span><span data-i18n="navForex"></span></button>
+        <button type="button" data-panel="performance"><span class="nav-icon" aria-hidden="true">▤</span><span data-i18n="navPerf"></span></button>
         <button type="button" data-panel="assistant"><span class="nav-icon" aria-hidden="true">✦</span><span data-i18n="navAssistant"></span></button>
         <button type="button" data-panel="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span data-i18n="navSettings"></span></button>
       </nav>

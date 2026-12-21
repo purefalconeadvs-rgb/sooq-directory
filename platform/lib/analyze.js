@@ -14,7 +14,7 @@ const {
   volumeRatio,
 } = require("./indicators");
 
-const {plan, rulesFor} = require("./entryPlan");
+const {plan, rulesFor, maxDistance} = require("./entryPlan");
 const TIMEFRAMES = ["5m", "15m", "30m", "1h", "4h", "1d"];
 
 function riskFromAtr(price, atrVal) {
@@ -203,11 +203,11 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   }
 
   let { side, score } = scoreSide(longScore, shortScore, 0.62);
-  if (side === "LONG" && htfBias === "SHORT") side = "WAIT";
-  if (side === "SHORT" && htfBias === "LONG") side = "WAIT";
+  if (!meta.focus && side === "LONG" && htfBias === "SHORT") side = "WAIT";
+  if (!meta.focus && side === "SHORT" && htfBias === "LONG") side = "WAIT";
 
   const higher = candlesByTf["4h"];
-  if (higher?.length >= 50) {
+  if (!meta.focus && higher?.length >= 50) {
     const hc = higher.map(b=>b.close), hf=lastNum(ema(hc,9)), hs=lastNum(ema(hc,21));
     if ((side==="LONG" && hf<hs) || (side==="SHORT" && hf>hs)) {
       side="WAIT"; failFactors.push({ar:"تعارض مع اتجاه 4 ساعات",en:"Conflicts with 4h trend"});
@@ -215,7 +215,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
   }
   // Cash spot cannot open a short position: retain bearish analysis as AVOID.
   if (side === "SHORT" && meta.tradeType !== "futures") side = "AVOID";
-  const stopDist = a * 1.6;
+  const stopDist = meta.focus ? Math.max(a*1.6,price*.004) : a*1.6;
   const entryZone =
     side === "LONG"
       ? { low: price - a * 0.25, high: price }
@@ -227,7 +227,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     side === "LONG" ? price - stopDist : side === "SHORT" ? price + stopDist : null;
   const tradeType = meta.tradeType || "spot";
   const indicative = plan({tradeType,side,entryPrice:price,stopPrice:stop,indicators:{atr:a}},price);
-  const feasible = indicative && indicative.requiredMove <= 2;
+  const feasible = indicative && indicative.requiredMove <= maxDistance(meta);
   const strategyVersion = rulesFor(tradeType);
 
   const issuedAt = new Date().toISOString();
@@ -238,7 +238,10 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     { ar: "انتهاء صلاحية الإشارة (4 ساعات)", en: "Signal expiry (4 hours)" },
   ];
 
-  const strengthMethod = {
+  const strengthMethod = meta.focus ? {
+    ar: "تصف الدرجة الاتجاه والزخم والحجم والشموع. يبدأ الفحص من 62 والترشيح التجريبي من 70، ثم يُفحص الاتجاه والسيولة والأسعار والتكاليف.",
+    en: "The grade combines trend, momentum, volume and candle shape. Screening starts at 62 and simulated entry at 70, subject to trend, liquidity, price and cost checks.",
+  } : {
     ar: "تجمع الدرجة الأولية المتوسطات والزخم وبولينجر وVWAP والحجم وشكل الشمعة واتجاه الساعة، مع التمويل للعقود. يبدأ الترشيح من 62 والدخول التجريبي من 80 بعد التأكيد. تتحقق قراءة الشموع اليابانية من السياق دون إضافة نقاط.",
     en: "Initial grade uses averages, momentum, Bollinger, VWAP, volume, candle shape and hourly bias, plus funding for futures. Screening begins at 62 and paper entry at 80 after checks. Candlestick confirmation considers context without adding points.",
   };
@@ -254,7 +257,7 @@ function analyzeSymbol({ symbol, candlesByTf, meta = {} }) {
     tradeType: meta.tradeType || "spot",
     side,
     status: ["WAIT", "AVOID"].includes(side) ? "waiting" : "active",
-    score: Math.min(1, score),
+    score: Math.min(1, Math.round(score * 1e10) / 1e10),
     // Do NOT present score as calibrated win probability
     scoreIsCalibratedProbability: false,
     currentPrice: price,

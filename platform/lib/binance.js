@@ -66,9 +66,9 @@ async function klinesRange(symbol, interval, startTime, endTime, limit = 1000) {
 }
 
 /** Spot exchange metadata (only TRADING symbols). Weight 20. ~2.6 MB, so callers cache it. */
-async function exchangeInfoTrading() {
+async function exchangeInfoTrading(symbols) {
   const j = await fetchJson(
-    `${DATA_API}/api/v3/exchangeInfo?permissions=SPOT&symbolStatus=TRADING&showPermissionSets=false`,
+    `${DATA_API}/api/v3/exchangeInfo?${symbols ? "symbols=" + encodeURIComponent(JSON.stringify(symbols)) : "permissions=SPOT&symbolStatus=TRADING"}&showPermissionSets=false`,
     { timeoutMs: 15000 }
   );
   return {
@@ -91,8 +91,9 @@ async function klines(symbol, interval, limit = 100) {
   return rows.map(mapKline);
 }
 
-async function ticker24h() {
-  return fetchJson(`${DATA_API}/api/v3/ticker/24hr`);
+async function ticker24h(symbols) {
+  const query = symbols ? "?symbols=" + encodeURIComponent(JSON.stringify(symbols)) : "";
+  return fetchJson(`${DATA_API}/api/v3/ticker/24hr${query}`);
 }
 
 async function topUsdtTickers(limit = 24) {

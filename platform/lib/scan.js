@@ -4,7 +4,7 @@
 
 const binance = require("./binance");
 const { analyzeSymbol, buildRadar } = require("./analyze");
-const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS } = require("./universe");
+const { buildUniverse, DEFAULTS: UNIVERSE_DEFAULTS, FOCUS_SYMBOLS, focusPair } = require("./universe");
 const { isExcludedRow } = require("./stablecoins");
 
 const { validateCandles } = require("./candleValidation");
@@ -34,19 +34,21 @@ async function mapLimit(items, limit, fn) {
  * Exchange metadata with a cache (Blobs). Returns { symbols, fetchedAt, fromCache }.
  * cacheIO: { get(): Promise<obj|null>, set(obj): Promise<void> }
  */
-async function getExchangeSymbols(cacheIO, now = Date.now(), provider = binance) {
+async function getExchangeSymbols(cacheIO, now = Date.now(), provider = binance, focus = false) {
   let cached = null;
   try {
     cached = cacheIO ? await cacheIO.get() : null;
   } catch {
     cached = null;
   }
-  if (cached?.fetchedAt && now - cached.fetchedAt < EXCHANGE_INFO_TTL_MS && cached.symbols?.length) {
+  if (focus && cached) cached = Array.isArray(cached.symbols) ? { ...cached, symbols: cached.symbols.filter(focusPair) } : null;
+  const full = !focus || FOCUS_SYMBOLS.every(symbol => cached?.symbols?.some(row => row.symbol === symbol));
+  if (full && cached?.fetchedAt && now >= cached.fetchedAt && now - cached.fetchedAt < EXCHANGE_INFO_TTL_MS && cached.symbols?.length) {
     return { ...cached, fromCache: true };
   }
   try {
-    const info = await provider.exchangeInfoTrading();
-    const fresh = { symbols: info.symbols, fetchedAt: now, serverTime: info.serverTime };
+    const info = await provider.exchangeInfoTrading(focus ? FOCUS_SYMBOLS : undefined);
+    const fresh = { symbols: focus ? info.symbols.filter(focusPair) : info.symbols, fetchedAt: now, serverTime: info.serverTime };
     if (cacheIO) {
       try {
         await cacheIO.set(fresh);
@@ -59,19 +61,20 @@ async function getExchangeSymbols(cacheIO, now = Date.now(), provider = binance)
   }
 }
 
-async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, options = {}, market = "spot", provider = market === "futures" ? require("./futures") : binance } = {}) {
+async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, options = {}, focus = options.focus === true, market = "spot", provider = market === "futures" ? require("./futures") : binance } = {}) {
   const started = Date.now();
-  // Fetch the two batched data sources in parallel with the existing scan.
+  const symbols = focus ? FOCUS_SYMBOLS : undefined;
+  // Fetch the auxiliary inputs in parallel with the market scan.
   // A source outage may block an entry but cannot suppress market prices.
-  const inputs = Promise.resolve().then(() => fundamentalLoader(started)).catch(() => null);
-  const [exInfo, rawTickers] = await Promise.all([getExchangeSymbols(exchangeCache, started, provider), provider.ticker24h()]);
+  const inputs = Promise.resolve().then(() => fundamentalLoader(started, focus)).catch(() => null);
+  const [exInfo, rawTickers] = await Promise.all([getExchangeSymbols(exchangeCache, started, provider, focus), provider.ticker24h(symbols)]);
   const tickersFetchedAt = Date.now();
-  const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options: {...options, supportedQuotesOnly: true, asOf: started}, market });
+  const universe = buildUniverse({ exchangeSymbols: exInfo.symbols, tickers: rawTickers, options: {...options, focus, supportedQuotesOnly: true, asOf: started}, market });
 
   const premiums = new Map();
   let fundingError = null;
   if (market === "futures") {
-    try { for (const row of await provider.premiumIndex()) premiums.set(row.symbol, row); }
+    try { for (const row of await provider.premiumIndex(symbols)) premiums.set(row.symbol, row); }
     catch (err) { fundingError = String(err.message || err); }
   }
   const tfs = ["15m", "1h", "4h"];
@@ -97,6 +100,7 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
         symbol: c.symbol,
         candlesByTf,
         meta: {
+          focus,
           change24h: c.change24h,
           volume24h: c.quoteVolume,
           tradeType: market,
@@ -107,6 +111,8 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
       if (!signal) return null;
       return {
         ...signal,
+        focus,
+        trades24h: c.trades24h,
         candlesByTf,
         indicators: {...signal.indicators, fourHour: fourHourFeatures(candlesByTf["4h"])},
         flow: last15 && last15.volume>0 && Number.isFinite(last15.takerBuy) && last15.takerBuy>=0 && last15.takerBuy<=last15.volume ? {
@@ -163,6 +169,7 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
     lastPrice: c.lastPrice,
     change24h: c.change24h,
     quoteVolume: c.quoteVolume,
+    trades24h: c.trades24h,
     usdVolume24h: c.usdVolume24h,
   }));
   const radar = buildRadar(opportunities, tickers);
@@ -181,7 +188,11 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
     source: require("./market").MARKETS[market].source,
     market,
     fundingError,
-    note: {
+    ...(focus && {unavailableSymbols: FOCUS_SYMBOLS.filter(symbol => !opportunities.some(o => o.symbol === symbol))}),
+    note: focus ? {
+      ar: "تقتصر المتابعة على BTCUSDT وPAXGUSDT. تُفحص سيولة التنفيذ عند اختيار الصفقات.",
+      en: "Only BTCUSDT and PAXGUSDT are monitored. Entry liquidity is checked independently.",
+    } : {
       ar: `يُحلَّل أعلى ${universe.coverage.cap} زوجاً سيولةً من ${universe.coverage.eligible} زوجاً مؤهلاً (من ${universe.coverage.exchangeTradingSymbols} زوجاً قيد التداول في سوق ${market}). أزواج عملة مستقرة/عملة مستقرة مستبعدة قبل التحليل.`,
       en: `Top ${universe.coverage.cap} most-liquid of ${universe.coverage.eligible} eligible pairs are analysed (out of ${universe.coverage.exchangeTradingSymbols} TRADING ${market} pairs). Stable/stable pairs are excluded before analysis.`,
     },
@@ -189,6 +200,7 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
 
   return {
     schemaVersion: CACHE_SCHEMA_VERSION,
+    focus,
     market,
     source: require("./market").MARKETS[market].source,
     asOf: new Date(started).toISOString(),
@@ -207,14 +219,22 @@ async function runScan({ exchangeCache, fundamentalLoader = loadFundamentals, op
 }
 
 /** Defensive filter for ANY cached payload (old schema included): drops stable/stable & co. */
-function sanitizeCache(cache, market = cache?.market || "spot") {
+function sanitizeCache(cache, market = cache?.market || "spot", focus = cache?.focus === true) {
   if (!cache || typeof cache !== "object") return cache;
-  const keep = (arr) => (Array.isArray(arr) ? arr.filter((r) => !isExcludedRow(r) && (!r.tradeType || r.tradeType === market) && !(market === "spot" && r.side === "SHORT")) : arr);
+  // Compact radar rows have only a symbol. Executable rows require full identity.
+  const keep = (arr, summary = false) => Array.isArray(arr) ? arr.filter(row => {
+    if (!row || isExcludedRow(row) || (row.tradeType && row.tradeType !== market) ||
+        (market === "spot" && row.side === "SHORT")) return false;
+    if (!focus) return true;
+    if (summary && row.baseAsset == null && row.quoteAsset == null) return FOCUS_SYMBOLS.includes(row.symbol);
+    return focusPair(row);
+  }) : arr;
   const out = { ...cache };
+  if (focus) out.listings = [];
   for (const k of ["opportunities", "active", "waiting", "strong", "tickers"]) out[k] = keep(cache[k]);
   if (cache.radar && typeof cache.radar === "object") {
     const r = { ...cache.radar };
-    for (const k of ["topOpportunities", "unusualVolume", "breakouts", "topMovers", "heatmap"]) r[k] = keep(r[k]);
+    for (const k of ["topOpportunities", "unusualVolume", "breakouts", "topMovers", "heatmap"]) r[k] = keep(r[k], k === "topMovers" || k === "heatmap");
     if (Array.isArray(out.waiting)) r.waitingCount = out.waiting.length;
     out.radar = r;
   }

@@ -17,10 +17,18 @@ function unavailableMarkets() {return {
 function createRuntime(contextName, deps={}) {
  const {getStore,getDatabase}=deps, ctx=normalizeContext(contextName), market=marketName(deps.market||'spot');
  const provider=deps.provider || (market==='futures'?futures:binance), spec=MARKETS[market];
- const paperEnv=journalNamespace(ctx,market), cacheStoreName=`stmr-cache-${ctx}-${market}-v3`;
+ const focus=deps.focus===true;
+ const namespace=focus?'btc-paxg-usdt-v1':'v3';
+ const paperEnv=journalNamespace(ctx,market), cacheStoreName=`stmr-cache-${ctx}-${market}-${namespace}`;
  const blob=()=>getStore(cacheStoreName);
  let inFlight=null, retryAfter=0, memory=null;
- async function loadCache(){try{return memory || await blob().get('dashboard',{type:'json'}) || null;}catch{return memory;}}
+ async function loadCache(){
+  try{
+   const value=memory || await blob().get('dashboard',{type:'json'}) || null;
+   if(focus!==(value?.focus===true))return null;
+   return focus?sanitizeCache(value,market,true):value;
+  }catch{return null;}
+ }
  async function saveCache(c){memory=c;try{await blob().setJSON('dashboard',c);}catch{console.warn('Market cache write unavailable',market);}}
  const exchangeCache={get:async()=>{try{return await blob().get('exchange-info',{type:'json'});}catch{return null;}},set:v=>blob().setJSON('exchange-info',v)};
  async function refresh(){
@@ -28,13 +36,14 @@ function createRuntime(contextName, deps={}) {
   let scan, asOf;
   for(let attempt=0;attempt<2;attempt++){
    const started=Date.now();
-   scan=await (deps.runScan || runScan)({exchangeCache,market,provider});
+   scan=await (deps.runScan || runScan)({exchangeCache,market,provider,focus,fundamentalLoader:deps.fundamentalLoader});
+   if(focus)scan=sanitizeCache(scan,market,true);
    asOf=scan.asOf ?? new Date(started).toISOString();
    if(sameCandle(Date.parse(asOf),Date.now()))break;
    if(attempt)throw Error('Market snapshot expired during refresh');
   }
-  const cache={...scan,asOf,market,source:spec.source,listings:[],marketsAvailability:unavailableMarkets(),allowSynthetic:false,
-   dataHealth:{ok:scan.opportunities.length>0,source:spec.source,market,lagMs:scan.lagMs,warning:scan.opportunities.length===0?'No instruments could be analysed':scan.coverage.analysisFailed||scan.coverage.skippedForTimeBudget?'Partial market scan':null,coverage:scan.coverage},
+  const cache={...scan,asOf,market,focus,source:spec.source,listings:[],marketsAvailability:unavailableMarkets(),allowSynthetic:false,
+   dataHealth:{ok:scan.opportunities.length>0,source:spec.source,market,lagMs:scan.lagMs,warning:scan.opportunities.length===0?'No instruments could be analysed':scan.coverage.analysisFailed||scan.coverage.skippedForTimeBudget||scan.coverage.unavailableSymbols?.length?'Partial market scan':null,coverage:scan.coverage},
    error:null,platformName:'صفقات المتداولين الرابحة',deployContext:ctx};
   await saveCache(cache);return cache;
  }
@@ -48,7 +57,7 @@ function createRuntime(contextName, deps={}) {
   if(inFlight)return inFlight;
   inFlight=(async()=>{try{return sanitizeCache(await refresh(),market);}catch(err){
    retryAfter=Date.now()+CACHE_MAX_AGE_MS;
-   const c={schemaVersion:CACHE_SCHEMA_VERSION,market,source:spec.source,updatedAt:new Date().toISOString(),retryAfter,
+   const c={schemaVersion:CACHE_SCHEMA_VERSION,market,focus,source:spec.source,updatedAt:new Date().toISOString(),retryAfter,
     opportunities:[],active:[],waiting:[],strong:[],tickers:[],radar:buildRadar([],[]),listings:[],coverage:null,
     marketsAvailability:unavailableMarkets(),allowSynthetic:false,available:false,error:String(err.message||err),
     lastSuccessfulAt:old?.dataHealth?.ok?old.updatedAt:old?.lastSuccessfulAt||null,
@@ -60,6 +69,6 @@ function createRuntime(contextName, deps={}) {
  function getPaperStore(){try{if(!paperStore){paperStore=createSqlStore(getDatabase().pool);paperStore.kind='postgresql';}return paperStore;}catch(e){storeError=String(e.message||e);return null;}}
  const fetch1m=(symbol,start,end)=>provider.klinesRange(symbol,'1m',start,end,1000);
  const fetch1s=market==='spot'?(symbol,start,end)=>provider.klinesRange(symbol,'1s',start,end,60):null;
- return {ctx,market,paperEnv,isProduction:ctx==='production',cacheStoreName,provider,source:spec.source,loadCache,getFreshCache,refresh,getPaperStore,paperStoreError:()=>storeError,fetch1m,fetch1s,unavailableMarkets};
+ return {ctx,market,focus,paperEnv,isProduction:ctx==='production',cacheStoreName,provider,source:spec.source,loadCache,getFreshCache,refresh,getPaperStore,paperStoreError:()=>storeError,fetch1m,fetch1s,unavailableMarkets};
 }
 module.exports={createRuntime,normalizeContext,unavailableMarkets};

@@ -26,12 +26,12 @@ function complete(rows,step,end) {
   return true;
 }
 
-function trend(bars) {
+function trend(bars,band=.0005) {
   const closes = bars.map(b=>b.close);
   const fast = ema(closes,9).at(-1), slow = ema(closes,21).at(-1);
   if (!(Number.isFinite(fast) && Number.isFinite(slow))) return null;
   // Match the existing higher-timeframe EMA dead band.
-  return fast > slow*1.0005 ? 'LONG' : fast < slow*.9995 ? 'SHORT' : 'FLAT';
+  return fast > slow*(1+band) ? 'LONG' : fast < slow*(1-band) ? 'SHORT' : 'FLAT';
 }
 
 // Wilder's first smoothed directional moves and true range use 14 changes.
@@ -145,16 +145,44 @@ function unavailable() {
   };
 }
 
+function focusedTrend(data,d) {
+  if (!d) return verdict('neutral','no_direction');
+  const fast=direction(data.trend15m);
+  const context=[direction(data.trend1h),direction(data.trend4h)];
+  if (fast===d && context.includes(d)) return verdict('pass','focused_alignment');
+  if (fast===-d || context.every(b=>b===-d)) return verdict('conflict','opposing_trend');
+  return verdict('neutral','mixed_trend');
+}
+
+// FX series are session-validated by the FX feed. Ignore only the time spent
+// outside the weekly session when checking continuity across the weekend.
+function fxComplete(rows,step,end) {
+  if(!Array.isArray(rows) || rows.length < (step===intervals['1h'] ? 28 : 21))return false;
+  const {weekend}=require('./forex');
+  let next=Math.floor(end/step)*step-step;
+  for(let i=rows.length-1;i>=0;i--){
+    while(weekend(next)||weekend(next+step-1))next-=step;
+    const b=rows[i];
+    if(!b || b.openTime!==next || b.closeTime!==next+step-1 || b.closed===false ||
+       b.placeholder||b.nonExecutable||![b.open,b.close,b.low,b.high,b.volume].every(x=>Number.isFinite(x)&&x>0)||
+       b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close))return false;
+    next-=step;
+  }
+  return true;
+}
+
 // Pure assessment of closed candles. This is separate from the screening score.
-function assessTechnicals(candlesByTf,side) {
+function assessTechnicals(candlesByTf,side,{focus=false,forex=false}={}) {
   const rows = candlesByTf?.['15m'], hours = candlesByTf?.['1h'];
   const last = Array.isArray(rows) && rows.at(-1)?.closeTime;
   if (!Number.isSafeInteger(last) || !Number.isSafeInteger(last+1) || (last+1)%intervals['15m'] ||
-      !Object.entries(intervals).every(([tf,step])=>complete(candlesByTf[tf],step,last+1)))
+      !Object.entries(intervals).every(([tf,step])=>forex
+       ? fxComplete(candlesByTf[tf],step,last+1) : complete(candlesByTf[tf],step,last+1)))
     return unavailable();
   const d = direction(side);
+  const band=forex ? .00002 : focus ? .00005 : .0005;
   const technical = {
-    trend15m:trend(rows),trend1h:trend(hours),trend4h:trend(candlesByTf['4h']),
+    trend15m:trend(rows,band),trend1h:trend(hours,band),trend4h:trend(candlesByTf['4h'],band),
     ...directionalMovement(hours),
   };
   if (!technical.trend15m || !technical.trend1h || !technical.trend4h ||
@@ -165,7 +193,7 @@ function assessTechnicals(candlesByTf,side) {
     hourPatterns:patternsAt(hours,hours.length-1),
   };
   return {
-    technical:{...technical,...technicalVerdict(technical,d)},
+    technical:{...technical,...(focus?focusedTrend(technical,d):technicalVerdict(technical,d))},
     candles:{...candles,...candleVerdict(candles,rows,hours.at(-1),d)},
   };
 }

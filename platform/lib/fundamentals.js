@@ -6,7 +6,7 @@ const day=86400000, minCap=250000000, maxSnapshotAge=30*60000;
 const networks=new Map('BTC ETH ADA DOGE LINK XRP LTC BCH XLM UNI ZEC AAVE ALGO ETC ICP COMP CRV LDO DASH SHIB'
   .split(' ').map(x=>[x,x==='SHIB'?'shib_eth':x.toLowerCase()]));
 const tokens=new Map(Object.entries({
-  BNB:'binancecoin',SOL:'solana',TRX:'tron',HYPE:'hyperliquid',XMR:'monero',NEAR:'near',AVAX:'avalanche-2',
+  PAXG:'pax-gold',BNB:'binancecoin',SOL:'solana',TRX:'tron',HYPE:'hyperliquid',XMR:'monero',NEAR:'near',AVAX:'avalanche-2',
   SUI:'sui',HBAR:'hedera-hashgraph',TAO:'bittensor',QNT:'quant-network',ENA:'ethena',PEPE:'pepe',
   VVV:'venice-token',BTW:'bitway',PIEVERSE:'pieverse',DOT:'polkadot',ASTER:'aster-2',PUMP:'pump-fun',
   ONDO:'ondo-finance',WLD:'worldcoin-wld',ARB:'arbitrum',JUP:'jupiter-exchange-solana',POL:'polygon-ecosystem-token',
@@ -108,8 +108,9 @@ function makeLoader(get=request){
   entries.set(url,slot);
   return slot.promise;
  }
- return async function load(at){
-  const [network,supply]=await Promise.all([cached(networkUrl,at,3600000,compileNetwork),cached(supplyUrl,at,10*60000,compileSupply)]);
+ return async function load(at,focus=false){
+  const [network,supply]=await Promise.all([cached(focus?networkUrl.replace(/assets=[^&]+/,'assets=btc'):networkUrl,at,3600000,compileNetwork),
+    cached(focus?supplyUrl+'&ids=pax-gold':supplyUrl,at,10*60000,compileSupply)]);
   return {network,supply};
  };
 }

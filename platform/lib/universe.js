@@ -27,6 +27,14 @@ const {
   isLeveragedToken,
 } = require("./stablecoins");
 
+// The focused watchlist is exact. A similarly named product, another quote
+// or an alternative base must never replace a missing instrument.
+const FOCUS_SYMBOLS = Object.freeze(["BTCUSDT", "PAXGUSDT"]);
+function focusPair(row) {
+  return FOCUS_SYMBOLS.includes(row?.symbol) &&
+    row.quoteAsset === "USDT" && row.symbol === row.baseAsset + row.quoteAsset;
+}
+
 const DEFAULTS = Object.freeze({
   minUsdVolume24h: 3_000_000,
   minTrades24h: 2_000,
@@ -35,6 +43,14 @@ const DEFAULTS = Object.freeze({
 
 function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot" }) {
   const opts = { ...DEFAULTS, ...options };
+  if (opts.focus === true) {
+    // Keep fresh quotes on the watchlist during quieter periods. The entry
+    // checks independently enforce actual turnover, spread and available depth.
+    exchangeSymbols = (exchangeSymbols || []).filter(focusPair);
+    opts.cap = FOCUS_SYMBOLS.length;
+    opts.minUsdVolume24h = 0;
+    opts.minTrades24h = 1;
+  }
   const tickerBySymbol = new Map();
   for (const t of tickers || []) tickerBySymbol.set(t.symbol, t);
   const knownBases = new Set((exchangeSymbols || []).map((s) => String(s.baseAsset).toUpperCase()));
@@ -108,6 +124,8 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
     const trades = Number(t.count);
     const lastPrice = Number(t.lastPrice);
     if (
+      (opts.focus === true && (!(usdVolume > 0) || !Number.isSafeInteger(trades) ||
+        !Number.isFinite(Number(t.priceChangePercent)) || t.priceChangePercent == null || t.priceChangePercent === "")) ||
       !Number.isFinite(usdVolume) ||
       usdVolume < opts.minUsdVolume24h ||
       !Number.isFinite(lastPrice) || !(lastPrice > 0) ||
@@ -171,4 +189,4 @@ function buildUniverse({ exchangeSymbols, tickers, options = {}, market = "spot"
   };
 }
 
-module.exports = { buildUniverse, DEFAULTS };
+module.exports = { buildUniverse, DEFAULTS, FOCUS_SYMBOLS, focusPair };

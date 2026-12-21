@@ -1,23 +1,20 @@
 import {pool,getStore} from './storage.mjs';
 import sim from '../platform/lib/v3.js';
-import trial from '../platform/lib/trial.js';
-import carry from '../platform/lib/carry.js';
+import fx from '../platform/lib/fxPaper.js';
 const key=ctx=>'portfolio-v3-'+ctx;
-const trialKey='trial-split-8', carryKey='trial-funding-8';
+const fxKey='forex-eurusd-10';
+export async function readFX(ctx){
+ const ledger=await getStore(key(ctx)).get(fxKey);
+ return fx.view(ledger||fx.initial());
+}
 export async function readV3(ctx,market){
  const store=getStore(key(ctx));
  const primary=await store.get('journal')||sim.metrics();
  return sim.report(primary,market);
 }
 export async function readPerformance(ctx,market){
- const store=getStore(key(ctx));
- const [main,split,pairs]=await Promise.all([
-  store.get('journal'),store.get(trialKey).catch(()=>null),store.get(carryKey).catch(()=>null)
- ]);
- const p=main||sim.metrics();
- return {...sim.report(p,market),
-  trial:split?trial.trialReport(split,p,market):null,
-  carry:pairs?carry.carryReport(pairs):null};
+ // Pre-focus experiments are retained in storage, with no new scans or fills.
+ return readV3(ctx,market);
 }
 
 // Under the portfolio advisory lock. Each experiment owns its state and failures.
@@ -25,23 +22,19 @@ export async function readPerformance(ctx,market){
 export async function runLedgers(store,runtimes,now=Date.now()){
  const base=async()=>{
   const p=await store.get('journal')||sim.metrics();
+  if(p.assessmentVersion!==10){p.assessmentVersion=10;p.assessmentStartedAt=now;}
   await sim.cycle(p,runtimes,now);
   await store.setJSON('journal',p);
   console.log('V3 saved',p.last,p.active.length,p.closed.length,JSON.stringify(p.skipped));
  };
- const split=async()=>{
-  const p=await store.get(trialKey)||sim.metrics();
-  await trial.runTrial(p,runtimes,now);
-  await store.setJSON(trialKey,p);
+ const currency=async()=>{
+  const p=await store.get(fxKey)||fx.initial();
+  await fx.update(p,Date.now());
+  await store.setJSON(fxKey,p);
+  console.log('FX saved',p.last,p.active.length,p.closed.length,p.snapshot?.reason,p.decision?.signal?.selection?.reason||'entered-or-no-signal');
  };
- const pairs=async()=>{
-  const p=await store.get(carryKey)||carry.newCarry();
-  if(await carry.runCarry(p,runtimes,now))await store.setJSON(carryKey,p);
- };
- const [main,a,b]=await Promise.allSettled([base(),split(),pairs()]);
- for(const [name,result] of [['trial',a],['funding',b]]){
-  if(result.status==='rejected')console.error('Paper experiment unavailable',name,result.reason?.name);
- }
+ const [main,forex]=await Promise.allSettled([base(),currency()]);
+ if(forex.status==='rejected')console.error('FX cycle failed',forex.reason?.name);
  if(main.status==='rejected')throw main.reason;
 }
 export async function runV3(runtimes){

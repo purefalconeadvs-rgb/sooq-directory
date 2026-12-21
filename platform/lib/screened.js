@@ -1,7 +1,7 @@
 'use strict';
 
 const {hasSignal} = require('./v3');
-const {rulesFor} = require('./entryPlan');
+const {rulesFor,minGrade} = require('./entryPlan');
 const {entryWindow} = require('./quality');
 const {layerReason}=require('./analysis');
 
@@ -31,9 +31,9 @@ function screened(cache, journal, now = Date.now()) {
     const result = {...row, strategyVersion:rules, entryZone:null, entryPrice:null, target:null, stopPrice:null, riskReward:null};
     if (waiting) return result;
     const decision = journal.decisions?.[s.symbol];
-    if (!Number.isFinite(s.score) || s.score<.8 || s.score>1) result.selection = {status:'rejected',reason:'score'};
+    if (!Number.isFinite(s.score) || s.score<minGrade(s) || s.score>1) result.selection = {status:'rejected',reason:'score'};
     else if (!fresh) result.selection = {status:'rejected', reason:'stale'};
-    else if (decision?.signalCandleAt===s.signalCandleAt && decision.side===s.side && decision.status==='rejected')
+    else if (decision?.rules===rules&&decision.signalCandleAt===s.signalCandleAt && decision.side===s.side && decision.status==='rejected')
       result.selection = {status:'rejected',reason:decision.reason,at:decision.at};
     else if(now-end>=entryWindow) result.selection = {status:'rejected',reason:'late'};
     else {
@@ -54,7 +54,8 @@ function eligibleSignal(row,now=Date.now()){
  const end=Date.parse(row.signalCandleAt)+1;
  const sel=row.selection;
  return sel?.status==='entered'&&sel.qualifiedAtEntry===true&&sel.at>=end&&sel.at<=now&&
-  now-end<entryWindow&&Number.isFinite(row.score)&&row.score>=.8&&row.score<=1&&
+  now-end<entryWindow&&Number.isFinite(row.score)&&row.score>=minGrade(row)&&row.score<=1&&
+  (!row.focus || (row.analysis?.fundamental?.status==='pass' && row.analysis?.candles?.status==='pass'))&&
   (row.side==='LONG'||(row.tradeType==='futures'&&row.side==='SHORT'))&&
   row.strategyVersion===rulesFor(row.tradeType)&&!layerReason(row,now)&&
   [row.entryPrice,row.target,row.stopPrice].every(v=>Number.isFinite(v)&&v>0);
